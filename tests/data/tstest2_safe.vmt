@@ -1,0 +1,9 @@
+; Ported from euforia's tstest test2.
+(declare-fun X () (_ BitVec 2)) (declare-fun |X+| () (_ BitVec 2)) (declare-fun Y () (_ BitVec 2)) (declare-fun |Y+| () (_ BitVec 2))
+(define-fun .x () (_ BitVec 2) (! X :next |X+|))
+(define-fun .y () (_ BitVec 2) (! Y :next |Y+|))
+(define-fun .init () Bool (! (and (= X #b00) (= Y #b00)) :init true))
+(define-fun .trans () Bool (! (and
+  (= |X+| (ite (bvule X Y) (bvadd X #b01) #b00))
+  (= |Y+| (ite (= Y #b00) #b11 (ite (bvugt Y X) Y #b00)))) :trans true))
+(define-fun .prop () Bool (! (bvule X Y) :invar-property 0))

@@ -1,0 +1,129 @@
+//! Tests ported from euforia's tstest: small transition systems with known
+//! verdicts, cube manipulation, and uninterpreted partitions.
+
+use std::path::Path;
+
+use euforia::config::Config;
+use euforia::cube::Cube;
+use euforia::model::UninterpretedPartition;
+use euforia::solver::Solver;
+use euforia::xsys::{StateVar, TransitionSystem};
+use euforia::z3::{CheckResult, Expr, Sort};
+use euforia::Verdict;
+
+/// Each test runs on its own thread, which gets its own Z3 context.
+fn check_file(name: &str) -> bool {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data").join(name);
+    let src = std::fs::read_to_string(path).unwrap();
+    euforia::init_z3();
+    let cts = euforia::parse(&src).unwrap();
+    let outcome = euforia::check(cts.clone(), &Config::default());
+    match outcome.verdict {
+        Verdict::Safe { invariant } => {
+            euforia::verify_invariant(&cts, &invariant).expect("invariant is inductive");
+            true
+        }
+        Verdict::Unsafe(_) => false,
+    }
+}
+
+#[test]
+fn tstest1_holds() {
+    assert!(check_file("tstest1_safe.vmt"));
+}
+
+#[test]
+fn tstest2_holds() {
+    assert!(check_file("tstest2_safe.vmt"));
+}
+
+#[test]
+fn tstest3_fails() {
+    assert!(!check_file("tstest3_unsafe.vmt"));
+}
+
+fn bool_system() -> (TransitionSystem, Vec<StateVar>) {
+    let mut ts = TransitionSystem::new(Expr::bool_val(true), Expr::bool_val(true), Expr::bool_val(true), None);
+    let mut vars = Vec::new();
+    for n in ["a", "b", "c"] {
+        let v = StateVar { name: n.into(), current: Expr::bool_const(n), next: Expr::bool_const(&format!("{n}+")) };
+        ts.add_var(v.clone());
+        vars.push(v);
+    }
+    ts.prepare();
+    (ts, vars)
+}
+
+#[test]
+fn cube_push_and_contains() {
+    let (ts, v) = bool_system();
+    let lit1 = v[0].current.eq_raw(&v[1].current);
+    let lit2 = Expr::distinct_raw(&[v[0].next.clone(), v[1].current.clone()]);
+    let mut cu = Cube::new();
+    cu.push(lit1.clone(), ts.prime(&lit1));
+    assert_eq!(cu.len(), 1);
+    assert!(cu.contains(&lit1));
+    assert!(!cu.contains(&lit2));
+    assert!(cu.lits().iter().all(|l| *l == lit1));
+    assert_eq!(cu.next_of(&lit1), &v[0].next.eq_raw(&v[1].next));
+}
+
+#[test]
+fn cube_erase() {
+    let (ts, v) = bool_system();
+    let mut c2 = Cube::new();
+    for x in &v {
+        c2.push(x.current.clone(), ts.prime(&x.current));
+    }
+    assert_eq!(c2.len(), 3);
+    let i = c2.lits().iter().position(|l| *l == v[1].current).unwrap();
+    c2.swap_remove(i);
+    assert_eq!(c2.len(), 2);
+    assert!(c2.contains(&v[0].current));
+    assert!(c2.contains(&v[2].current));
+    assert!(!c2.contains(&v[1].current));
+}
+
+#[test]
+fn cube_replace() {
+    let (ts, v) = bool_system();
+    let mut c2 = Cube::new();
+    for x in &v {
+        c2.push(x.current.clone(), ts.prime(&x.current));
+    }
+    let i = c2.lits().iter().position(|l| *l == v[1].current).unwrap();
+    let repl = Expr::distinct_raw(&[v[1].current.clone(), v[0].current.clone()]);
+    c2.swap_remove(i);
+    c2.push(repl.clone(), ts.prime(&repl));
+    assert_eq!(c2.len(), 3);
+    assert!(c2.contains(&v[0].current));
+    assert!(c2.contains(&v[2].current));
+    assert!(c2.contains(&repl));
+    assert!(!c2.contains(&v[1].current));
+}
+
+#[test]
+fn uninterpreted_partition() {
+    let term = Sort::uninterpreted("UBV8");
+    let x = Expr::constant("x", &term);
+    let y = Expr::constant("y", &term);
+    let z = Expr::constant("z", &term);
+    let mut s = Solver::new();
+    s.add(&x.eq_raw(&y));
+    s.add(&Expr::distinct_raw(&[y.clone(), z.clone()]));
+    assert_eq!(s.check(&[]), CheckResult::Sat);
+    let m = s.model();
+    let mut up = UninterpretedPartition::default();
+    up.insert(&x, &m);
+    up.insert(&y, &m);
+    up.insert(&z, &m);
+    assert!(up.same(&x, &y, &m));
+    assert!(!up.same(&y, &z, &m));
+    assert!(!up.same(&x, &z, &m));
+    let fx = up.find(&x, &m).unwrap();
+    assert!(fx == x || fx == y);
+    assert_eq!(up.find(&z, &m).unwrap(), z);
+    // x = y, and the two cells' representatives are distinct
+    let f = up.as_formula();
+    assert_eq!(f.len(), 2);
+}
