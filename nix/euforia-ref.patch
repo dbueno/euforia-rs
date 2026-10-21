@@ -1,0 +1,200 @@
+diff --git a/src/existential_elimination.cc b/src/existential_elimination.cc
+index 098e367..97b644d 100644
+--- a/src/existential_elimination.cc
++++ b/src/existential_elimination.cc
+@@ -108,10 +108,10 @@ boost::optional<z3::expr> EqualityResolver::ResolveTermRec(const z3::expr& var)
+   for (const z3::expr& term : ground_terms) {
+      prefer state variable to constant
+     if (cts_.hasStateVar(term))
+-      return Optional<z3::expr>(term);
++      return boost::optional<z3::expr>(term);
+      prefer expression to constant
+     if (term.num_args() > 0)
+-      return Optional<z3::expr>(term);
++      return boost::optional<z3::expr>(term);
+   }
+ #endif
+   if (!ground_terms.empty()) {
+diff --git a/src/refinement/layered_refinement.h b/src/refinement/layered_refinement.h
+index 6664c55..99dd5b0 100644
+--- a/src/refinement/layered_refinement.h
++++ b/src/refinement/layered_refinement.h
+@@ -5,6 +5,9 @@
+ #ifndef EUFORIA_LAYERED_REFINEMENT_H_
+ #define EUFORIA_LAYERED_REFINEMENT_H_
+ 
++#include <iostream>
++#include <optional>
++#include <sstream>
+ #include "checker_types.h"
+ #include "supp/boolector_solver.h"
+ #include "supp/expr_iterators.h"
+diff --git a/src/supp/expr_latex_fmt.cc b/src/supp/expr_latex_fmt.cc
+index c7ca0dd..f9b7ea1 100644
+--- a/src/supp/expr_latex_fmt.cc
++++ b/src/supp/expr_latex_fmt.cc
+@@ -2,6 +2,9 @@
+ //
+ // Author: Denis Bueno
+ 
++#include <iostream>
++#include <optional>
++#include <sstream>
+ #include "expr_latex_fmt.h"
+ #include "checker_types.h"
+ 
+diff --git a/src/supp/expr_visitor.h b/src/supp/expr_visitor.h
+index 6df8bce..b291a15 100644
+--- a/src/supp/expr_visitor.h
++++ b/src/supp/expr_visitor.h
+@@ -5,6 +5,9 @@
+ #ifndef expr_visitor_hpp
+ #define expr_visitor_hpp
+ 
++#include <iostream>
++#include <optional>
++#include <sstream>
+ #include <z3++.h>
+ 
+ #include "checker_types.h"
+diff --git a/src/supp/logger.h b/src/supp/logger.h
+index 85128c7..1ff1b9e 100644
+--- a/src/supp/logger.h
++++ b/src/supp/logger.h
+@@ -5,6 +5,9 @@
+ #ifndef EUFORIA_LOGGER_H_
+ #define EUFORIA_LOGGER_H_
+ 
++#include <iostream>
++#include <optional>
++#include <sstream>
+ #include <fmt/format.h>
+ #include <fmt/ostream.h>
+ #include <fstream>
+diff --git a/src/supp/rewriter.h b/src/supp/rewriter.h
+index 58a427b..b1ee7ca 100644
+--- a/src/supp/rewriter.h
++++ b/src/supp/rewriter.h
+@@ -5,6 +5,9 @@
+ #ifndef EUFORIA_SUPP_REWRITER_H_
+ #define EUFORIA_SUPP_REWRITER_H_
+ 
++#include <iostream>
++#include <optional>
++#include <sstream>
+ #include <llvm/ADT/PostOrderIterator.h>
+ #include <type_traits>
+ #include <unordered_map>
+@@ -28,7 +31,7 @@ class po_iterator_storage<euforia::Rewriter<
+ 
+   // Defined below
+   void finishPostorder(NodeRef e);
+-  bool insertEdge(Optional<NodeRef> from, NodeRef to);
++  bool insertEdge(std::optional<NodeRef> from, NodeRef to);
+ 
+  private:
+   euforia::Rewriter<SubClass, NodeRef, Ret, Set, Cache>& rw_;
+@@ -109,7 +112,7 @@ class Rewriter {
+   
+   inline void FinishPostorder(NodeRef) {}
+ 
+-  inline bool VisitPreorder(const llvm::Optional<NodeRef>& from, NodeRef to) {
++  inline bool VisitPreorder(const std::optional<NodeRef>& from, NodeRef to) {
+     bool b = false;
+     if (cache_.find(to) == cache_.end()) {
+       b = llvm::po_iterator_storage<Set, true>(visited_).insertEdge(from,
+@@ -144,7 +147,7 @@ template <typename SubClass, typename NodeRef, typename Ret,
+          typename Set, typename Cache>
+ inline bool llvm::po_iterator_storage<euforia::Rewriter<
+     SubClass, NodeRef, Ret, Set, Cache>, true>::insertEdge(
+-        Optional<NodeRef> from, NodeRef to) {
++        std::optional<NodeRef> from, NodeRef to) {
+   return rw_.VisitPreorder(from, to);
+ }
+ 
+diff --git a/src/xsys/model_pruning_sets.cc b/src/xsys/model_pruning_sets.cc
+index dc768db..d92da0c 100644
+--- a/src/xsys/model_pruning_sets.cc
++++ b/src/xsys/model_pruning_sets.cc
+@@ -12,7 +12,7 @@ using namespace llvm;
+ namespace euforia {
+ 
+ bool ModelPruningTraversal::VisitEdge(
+-    const llvm::Optional<ExprWithDefBimap::Node>& From,
++    const std::optional<ExprWithDefBimap::Node>& From,
+     const ExprWithDefBimap::Node& To_in) {
+   const z3::expr& To = To_in;
+   std::stringstream ss;
+diff --git a/src/xsys/model_pruning_sets.h b/src/xsys/model_pruning_sets.h
+index fc181da..57a2fce 100644
+--- a/src/xsys/model_pruning_sets.h
++++ b/src/xsys/model_pruning_sets.h
+@@ -26,9 +26,9 @@ class po_iterator_storage<euforia::ModelPruningTraversal, true> {
+   po_iterator_storage(euforia::ModelPruningTraversal& tct) : traversal_(tct) {}
+ 
+   // Defined below
+-  bool insertEdge(Optional<euforia::ExprWithDefBimap::Node>,
++  bool insertEdge(std::optional<euforia::ExprWithDefBimap::Node>,
+                   euforia::ExprWithDefBimap::Node);
+-  bool insertEdge(Optional<z3::expr>, z3::expr);
++  bool insertEdge(std::optional<z3::expr>, z3::expr);
+   void finishPostorder(euforia::ExprWithDefBimap::Node);
+ 
+  private:
+@@ -55,7 +55,7 @@ class ModelPruningTraversal {
+       llvm::po_iterator<ExprWithDefBimap, ModelPruningTraversal, true>;
+   
+   using InsertEdgeFunc = std::function<bool(
+-      const llvm::Optional<euforia::ExprWithDefBimap::Node>& from,
++      const std::optional<euforia::ExprWithDefBimap::Node>& from,
+       const euforia::ExprWithDefBimap::Node& to)>;
+ 
+   ModelPruningTraversal(Z3EvalFunc eval, ExprDefBimap *defs = nullptr)
+@@ -83,14 +83,14 @@ class ModelPruningTraversal {
+   }
+ 
+   // Called by po_iterator when an edge from an expression is being expanded
+-  bool VisitEdge(const llvm::Optional<euforia::ExprWithDefBimap::Node>& from,
++  bool VisitEdge(const std::optional<euforia::ExprWithDefBimap::Node>& from,
+                  const euforia::ExprWithDefBimap::Node& to);
+ 
+   // This method is so that we can lift z3::exprs into our annotated versions
+   // that support (but don't require) expanding macros
+-  inline bool VisitEdge(const llvm::Optional<z3::expr>& from,
++  inline bool VisitEdge(const std::optional<z3::expr>& from,
+                         const z3::expr& to) {
+-    llvm::Optional<ExprWithDefBimap::Node> from_node;
++    std::optional<ExprWithDefBimap::Node> from_node;
+     if (from) {
+       from_node = ExprWithDefBimap::Node(&defs_->left, *from);
+     }
+@@ -126,13 +126,13 @@ class ModelPruningTraversal {
+ //
+ 
+ inline bool llvm::po_iterator_storage<euforia::ModelPruningTraversal,
+-    true>::insertEdge(Optional<euforia::ExprWithDefBimap::Node> From,
++    true>::insertEdge(std::optional<euforia::ExprWithDefBimap::Node> From,
+                       euforia::ExprWithDefBimap::Node To) {
+   return traversal_.VisitEdge(From, To);
+ }
+ 
+ inline bool llvm::po_iterator_storage<euforia::ModelPruningTraversal,
+-    true>::insertEdge(Optional<z3::expr> From,
++    true>::insertEdge(std::optional<z3::expr> From,
+                       z3::expr To) {
+   return traversal_.VisitEdge(From, To);
+ }
+diff --git a/tools/z3simp/main.cc b/tools/z3simp/main.cc
+index 369f443..807c1c1 100644
+--- a/tools/z3simp/main.cc
++++ b/tools/z3simp/main.cc
+@@ -3,6 +3,9 @@
+ // Author: Denis Bueno
+ 
+ 
++#include <iostream>
++#include <optional>
++#include <sstream>
+ #include <boost/iterator/transform_iterator.hpp>
+ #include <boost/program_options.hpp>
+ #include <boost/range.hpp>
