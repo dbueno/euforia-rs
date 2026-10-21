@@ -1,0 +1,151 @@
+path	expected	source_of_truth	notes
+test/another.vmt	unsafe	lit-CHECK	lit test; VMT
+test/another1.vmt	unsafe	lit-CHECK	lit test; VMT
+test/array_ex1.vmt	safe	lit-CHECK	lit test; VMT
+test/array_ex2.vmt	safe	lit-CHECK	lit test; VMT
+test/array_max_safe.vmt	safe	lit-CHECK	lit test; VMT
+test/array_max_safe_2.vmt	safe	lit-CHECK	lit test; VMT
+test/bad-array-lemma.vmt	unsafe	lit-CHECK	lit test; VMT
+test/bad-phi_false.vmt	unsafe	lit-CHECK	lit test; VMT
+test/bad-preimage_true.vmt	safe	lit-CHECK	lit test; VMT
+test/bad-sm_true.c.smt2.vmt	safe	lit-CHECK	lit test; VMT; horn2vmt output (CHC->VMT), pre-converted
+test/bad-sm_true.c.vmt	safe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/bad-sm_true.vmt	safe	lit-CHECK	lit test; VMT
+test/bad-takes-time.vmt	unsafe	lit-CHECK	lit test; VMT; name suggests slow
+test/bad-unsound_false.c.smt2.vmt	unsafe	lit-CHECK	lit test; VMT; horn2vmt output (CHC->VMT), pre-converted
+test/bad-unsound_false.c.vmt	unsafe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/bad-unsound_false.vmt	unsafe	lit-CHECK	lit test; VMT
+test/bad_bmc1.vmt	unsafe	lit-CHECK	lit test; VMT
+test/bad_bmc_existential1.vmt	unsafe	lit-CHECK	lit test; VMT
+test/bad_dupe_bmc_lemma1.vmt	unsafe	lit-CHECK	lit test; VMT
+test/bad_dupe_bmc_lemma2.vmt	unsafe	lit-CHECK	lit test; VMT
+test/bad_fp1.vmt	unsafe	lit-CHECK	lit test; VMT
+test/bad_ite.vmt	unsafe	lit-CHECK	lit test; VMT
+test/badrefine_false.vmt	unsafe	lit-CHECK	lit test; VMT
+test/blast1.c.commander.vmt	safe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/blast1.c.naive.vmt	safe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/blast1.c.smt2.vmt	safe	lit-CHECK	lit test; VMT; horn2vmt output (CHC->VMT), pre-converted
+test/blast1_safe.c.smt2.vmt	safe	lit-CHECK	lit test; VMT; horn2vmt output (CHC->VMT), pre-converted
+test/blast1_safe.c.vmt	safe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/blast1_safe.vmt	safe	lit-CHECK	lit test; VMT
+test/blast1_small_lock_safe.vmt	safe	lit-CHECK	lit test; VMT
+test/blast1_small_safe.vmt	safe	lit-CHECK	lit test; VMT
+test/blast1_small_unlock_safe.vmt	safe	lit-CHECK	lit test; VMT
+test/fun1_true.c.vmt	safe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/fun2_false.c.vmt	unsafe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/fun2_true.c.vmt	safe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/fun3_true.c.vmt	safe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/fun4_true.c.vmt	safe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/fun6_true.c.vmt	safe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/fun7_true.c.vmt	safe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/fun8_true.c.vmt	safe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/fun9_true.c.vmt	safe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/global1_true.vmt	safe	lit-CHECK	lit test; VMT
+test/input1_false.c.smt2.vmt	unsafe	lit-CHECK	lit test; VMT; horn2vmt output (CHC->VMT), pre-converted
+test/input1_false.c.vmt	unsafe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/input1_false.vmt	unsafe	lit-CHECK	lit test; VMT
+test/loopint-cx_false.c.vmt	unsafe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/loopint-cx_false.vmt	unsafe	lit-CHECK	lit test; VMT
+test/loopint_array_safe.vmt	safe	lit-CHECK	lit test; VMT
+test/loopint_functions_old_safe.vmt	safe	lit-CHECK	lit test; VMT
+test/loopint_functions_safe.vmt	safe	lit-CHECK	lit test; VMT
+test/loopint_functions_unsafe.vmt	unsafe	lit-CHECK	lit test; VMT
+test/loopint_true.c.horn2vmt.vmt	safe	lit-CHECK	lit test; VMT; horn2vmt output (CHC->VMT), pre-converted
+test/loopint_true.c.no_cond_var.vmt	safe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/loopint_true.c.smt2.vmt	safe	lit-CHECK	lit test; VMT; horn2vmt output (CHC->VMT), pre-converted
+test/loopint_true.c.vmt	safe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/loopint_true.vmt	safe	lit-CHECK	lit test; VMT
+test/loopy2_false.vmt	unsafe	lit-CHECK	lit test; VMT
+test/loopy3_true.vmt	safe	lit-CHECK	lit test; VMT; CONFLICT: header says filename loopy3_false.c; content identical to examples/loopy3_false.vmt
+test/loopy_false.vmt	unsafe	lit-CHECK	lit test; VMT
+test/loopy_true.vmt	unsafe	lit-CHECK	lit test; VMT; CONFLICT: filename says safe, CHECK says unsafe; identical (mod header) to examples/loopy_true.vmt
+test/oddeven2_safe.c.smt2.vmt	safe	lit-CHECK	lit test; VMT; horn2vmt output (CHC->VMT), pre-converted
+test/oddeven2_safe.c.vmt	safe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/oddeven2_safe.vmt	safe	lit-CHECK	lit test; VMT
+test/oddeven_safe.c.smt2.vmt	safe	lit-CHECK	lit test; VMT; horn2vmt output (CHC->VMT), pre-converted
+test/oddeven_safe.c.vmt	safe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/oddeven_safe.vmt	safe	lit-CHECK	lit test; VMT
+test/oddeven_true.vmt	safe	lit-CHECK	lit test; VMT
+test/s3_srvr_1b_safe.c.smt2.vmt	safe	lit-CHECK	lit test; VMT; horn2vmt output (CHC->VMT), pre-converted
+test/s3_srvr_1b_safe.c.vmt	safe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/s3_srvr_1b_safe.vmt	safe	lit-CHECK	lit test; VMT
+test/simple2_safe.c.smt2.vmt	safe	lit-CHECK	lit test; VMT; horn2vmt output (CHC->VMT), pre-converted
+test/simple2_safe.c.vmt	safe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/simple2_safe.vmt	safe	lit-CHECK	lit test; VMT
+test/slam_locks_unsafe.c.smt2.vmt	unsafe	lit-CHECK	lit test; VMT; horn2vmt output (CHC->VMT), pre-converted
+test/slam_locks_unsafe.c.vmt	unsafe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/slam_locks_unsafe.vmt	unsafe	lit-CHECK	lit test; VMT
+test/statemachine1_true.c.smt2.vmt	safe	lit-CHECK	lit test; VMT; horn2vmt output (CHC->VMT), pre-converted
+test/statemachine1_true.c.vmt	safe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/statemachine1_true.vmt	safe	lit-CHECK	lit test; VMT
+test/statemachine1_unsafe.c.smt2.vmt	unsafe	lit-CHECK	lit test; VMT; horn2vmt output (CHC->VMT), pre-converted
+test/statemachine1_unsafe.c.vmt	unsafe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/statemachine1_unsafe.vmt	unsafe	lit-CHECK	lit test; VMT
+test/statemachine2_true.c.smt2.vmt	safe	lit-CHECK	lit test; VMT; horn2vmt output (CHC->VMT), pre-converted
+test/statemachine2_true.c.vmt	safe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/statemachine2_true.vmt	safe	lit-CHECK	lit test; VMT
+test/switch_small_true.c.smt2.vmt	safe	lit-CHECK	lit test; VMT; horn2vmt output (CHC->VMT), pre-converted
+test/switch_small_true.c.vmt	safe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/switch_small_true.vmt	safe	lit-CHECK	lit test; VMT
+test/switch_true.c.smt2.vmt	safe	lit-CHECK	lit test; VMT; horn2vmt output (CHC->VMT), pre-converted
+test/switch_true.c.vmt	safe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/switch_true.vmt	safe	lit-CHECK	lit test; VMT
+test/uautomizer_pex1_safe.c.smt2.vmt	safe	lit-CHECK	lit test; VMT; horn2vmt output (CHC->VMT), pre-converted
+test/uautomizer_pex1_safe.c.vmt	safe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/uautomizer_pex1_safe.vmt	safe	lit-CHECK	lit test; VMT
+test/uautomizer_pex3_safe.c.smt2.vmt	safe	lit-CHECK	lit test; VMT; horn2vmt output (CHC->VMT), pre-converted
+test/uautomizer_pex3_safe.c.vmt	safe	lit-CHECK	lit test; VMT; alternate C->VMT encoding (state-var/location count header)
+test/uautomizer_pex3_safe.vmt	safe	lit-CHECK	lit test; VMT
+test/unsat-cx.vmt	safe	lit-CHECK	lit test; VMT
+test/unsat-cx2.vmt	safe	lit-CHECK	lit test; VMT
+examples/switch_small_true.vmt	safe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/switch_small_true.vmt modulo RUN/CHECK header
+examples/switch_true.vmt	safe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/switch_true.vmt modulo RUN/CHECK header
+examples/oddeven_safe.vmt	safe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/oddeven_safe.vmt modulo RUN/CHECK header
+examples/oddeven2_safe.vmt	safe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/oddeven2_safe.vmt modulo RUN/CHECK header
+examples/statemachine2_true.vmt	safe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/statemachine2_true.vmt modulo RUN/CHECK header
+examples/input1_false.vmt	unsafe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/input1_false.vmt modulo RUN/CHECK header
+examples/loopint_true.vmt	safe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/loopint_true.vmt modulo RUN/CHECK header
+examples/loopint-cx_false.vmt	unsafe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/loopint-cx_false.vmt modulo RUN/CHECK header
+examples/simple2_safe.vmt	safe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/simple2_safe.vmt modulo RUN/CHECK header
+examples/statemachine1_unsafe.vmt	unsafe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/statemachine1_unsafe.vmt modulo RUN/CHECK header
+examples/statemachine1_true.vmt	safe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/statemachine1_true.vmt modulo RUN/CHECK header
+examples/bad-unsound_false.vmt	unsafe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/bad-unsound_false.vmt modulo RUN/CHECK header
+examples/bad-phi_false.vmt	unsafe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/bad-phi_false.vmt modulo RUN/CHECK header
+examples/badrefine_false.vmt	unsafe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/badrefine_false.vmt modulo RUN/CHECK header
+examples/bad-preimage_true.vmt	safe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/bad-preimage_true.vmt modulo RUN/CHECK header
+examples/global1_true.vmt	safe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/global1_true.vmt modulo RUN/CHECK header
+examples/cav14_8bit_safe.smt2	safe	testing.txt	testing.txt (exit 10/20, --verify-invariant); .smt2 but VMT-annotated; euforia parses directly
+examples/cav14_16bit_safe.smt2	safe	testing.txt	testing.txt (exit 10/20, --verify-invariant); .smt2 but VMT-annotated; euforia parses directly
+examples/cav14_137bit_safe.smt2	safe	testing.txt	testing.txt (exit 10/20, --verify-invariant); .smt2 but VMT-annotated; euforia parses directly
+examples/blast1_small_lock_safe.vmt	safe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/blast1_small_lock_safe.vmt modulo RUN/CHECK header
+examples/blast1_small_unlock_safe.vmt	safe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/blast1_small_unlock_safe.vmt modulo RUN/CHECK header
+examples/blast1_small_safe.vmt	safe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/blast1_small_safe.vmt modulo RUN/CHECK header
+examples/blast1_safe.vmt	safe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/blast1_safe.vmt modulo RUN/CHECK header
+examples/slam_locks_unsafe.vmt	unsafe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/slam_locks_unsafe.vmt modulo RUN/CHECK header
+examples/bad-sm_true.vmt	safe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/bad-sm_true.vmt modulo RUN/CHECK header
+examples/uautomizer_pex1_safe.vmt	safe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/uautomizer_pex1_safe.vmt modulo RUN/CHECK header
+examples/uautomizer_pex3_safe.vmt	safe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/uautomizer_pex3_safe.vmt modulo RUN/CHECK header
+examples/s3_srvr_1b_safe.vmt	safe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/s3_srvr_1b_safe.vmt modulo RUN/CHECK header
+examples/loopint_array_safe.vmt	safe	testing.txt	testing.txt (exit 10/20, --verify-invariant); same content as test/loopint_array_safe.vmt modulo RUN/CHECK header
+examples/s3_clnt_1_false-unreach-call.cil.vmt	unsafe	testing.txt(commented)+filename	testing.txt (exit 10/20, --verify-invariant); COMMENTED OUT in testing.txt; also listed in sv-comp_examples/unsolved.txt (likely slow/unsolved)
+examples/cav14_safe.smt2	safe	filename	VMT-annotated .smt2; not in testing.txt (8/16/137bit variants are)
+examples/euforia_cant/statemachine3_safe.vmt	safe	filename	dir name euforia_cant: original euforia could not solve (expect timeout); C source alongside
+examples/euforia_cant/statemachine4_safe.vmt	safe	filename	dir name euforia_cant: original euforia could not solve (expect timeout); C source alongside
+examples/loopint_horn_clauses/loopint_true_direct.vmt	safe	filename+comment	hand-written VMT; comments give C program (i=0; do i+=3 while i<5; assert i<7)
+examples/loopint_horn_clauses/loopint_false_direct.vmt	unsafe	filename+comment	hand-written VMT; comment: false because i is nondet input
+examples/loopint_horn_clauses/loopint_true.c.small.vmt	safe	filename	CHC->VMT of loopint_true.c.small.smt2 (SeaHorn small-step)
+examples/loopint_horn_clauses/even_smaller.vmt	safe	comment(manual)	program i=0; i+=3 while i<5; assert i<7 => safe; derived by reading even_smaller.smt2 comments
+examples/loopint_horn_clauses/even_smaller_bv.vmt	safe	comment(manual)	int2bv.py conversion of even_smaller; verify bit width before trusting
+examples/loopint_horn_clauses/even_smaller_functional.vmt	safe	comment(manual)	horn2vmt-style (6 rules) translation of even_smaller; weak truth
+examples/rummer_horn_clauses/rummer_safe_small.orig.vmt	safe	filename+seahorn cx.out(unsat)	chc_to_vmt.py output of rummer_safe_small.orig.smt2; recursive C source
+examples/fun6_true.c.smt2	safe	filename	CHC/Horn .smt2 (declare-rel/rule/query); NOT VMT; needs tools/horn2vmt
+examples/loopint_functions_safe.smt2	safe	filename	CHC/Horn .smt2 (declare-rel/rule/query); NOT VMT; needs tools/horn2vmt; converted form = examples/loopint_functions_safe.vmt
+examples/loopint_functions_unsafe.smt2	unsafe	filename	CHC/Horn .smt2 (declare-rel/rule/query); NOT VMT; needs tools/horn2vmt; converted form = examples/loopint_functions_unsafe.vmt
+examples/rummer_horn_clauses/rummer_safe.c.smt2	safe	filename+seahorn cx.out(unsat)	CHC/Horn .smt2 (declare-rel/rule/query); NOT VMT; needs tools/horn2vmt; source is recursive (may be nonlinear CHC)
+examples/rummer_horn_clauses/rummer_safe_small.smt2	safe	filename+seahorn cx.out(unsat)	CHC/Horn .smt2 (declare-rel/rule/query); NOT VMT; needs tools/horn2vmt; source is recursive (may be nonlinear CHC)
+examples/rummer_horn_clauses/rummer_safe_small.orig.smt2	safe	filename+seahorn cx.out(unsat)	CHC/Horn .smt2 (declare-rel/rule/query); NOT VMT; needs tools/horn2vmt; source is recursive (may be nonlinear CHC)
+examples/rummer_horn_clauses/rummer_safe_fsmall.smt2	safe	filename+seahorn cx.out(unsat)	CHC/Horn .smt2 (declare-rel/rule/query); NOT VMT; needs tools/horn2vmt; source is recursive (may be nonlinear CHC)
+examples/loopint_horn_clauses/loopint_true.c.small.smt2	safe	filename	CHC/Horn .smt2 (declare-rel/rule/query); NOT VMT; needs tools/horn2vmt
+examples/loopint_horn_clauses/even_smaller.smt2	safe	comment(manual)	CHC/Horn .smt2 (declare-rel/rule/query); NOT VMT; needs tools/horn2vmt; Int (or BV for _bv) arithmetic
+examples/loopint_horn_clauses/even_smaller_bv.smt2	safe	comment(manual)	CHC/Horn .smt2 (declare-rel/rule/query); NOT VMT; needs tools/horn2vmt; Int (or BV for _bv) arithmetic
+examples/loopint_horn_clauses/even_smaller_notes.smt2	safe	comment(manual)	CHC/Horn .smt2 (declare-rel/rule/query); NOT VMT; needs tools/horn2vmt; Int (or BV for _bv) arithmetic
