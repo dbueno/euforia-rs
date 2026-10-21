@@ -1,0 +1,17 @@
+path	expected	ref	rs	note
+examples/s3_clnt_1_false-unreach-call.cil.vmt	unsafe	timeout	timeout	neither version solves it in 300 s
+examples/loopint_horn_clauses/loopint_true.c.small.vmt	safe	error(42)	error(42)	neither version solves it in 300 s
+examples/loopint_horn_clauses/even_smaller.vmt	safe	error(42)	error(42)	neither version solves it in 300 s
+examples/loopint_horn_clauses/even_smaller_functional.vmt	safe	error(42)	error(42)	neither version solves it in 300 s
+examples/rummer_horn_clauses/rummer_safe_small.orig.vmt	safe	error(42)	error(42)	neither version solves it in 300 s
+examples/fun6_true.c.smt2	safe	error(-6)	error(42)	neither version solves it in 300 s
+examples/loopint_functions_safe.smt2	safe	error(-6)	error(42)	neither version solves it in 300 s
+examples/loopint_functions_unsafe.smt2	unsafe	error(-6)	error(42)	neither version solves it in 300 s
+examples/rummer_horn_clauses/rummer_safe.c.smt2	safe	error(-6)	error(42)	neither version solves it in 300 s
+examples/rummer_horn_clauses/rummer_safe_small.smt2	safe	error(-6)	error(42)	neither version solves it in 300 s
+examples/rummer_horn_clauses/rummer_safe_small.orig.smt2	safe	error(-6)	error(42)	neither version solves it in 300 s
+examples/rummer_horn_clauses/rummer_safe_fsmall.smt2	safe	error(-6)	error(42)	neither version solves it in 300 s
+examples/loopint_horn_clauses/loopint_true.c.small.smt2	safe	error(-6)	error(42)	neither version solves it in 300 s
+examples/loopint_horn_clauses/even_smaller.smt2	safe	error(-6)	error(42)	neither version solves it in 300 s
+examples/loopint_horn_clauses/even_smaller_bv.smt2	safe	error(-6)	error(42)	neither version solves it in 300 s
+examples/loopint_horn_clauses/even_smaller_notes.smt2	safe	error(-6)	error(42)	neither version solves it in 300 s

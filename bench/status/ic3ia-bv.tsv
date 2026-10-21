@@ -1,0 +1,60 @@
+path	expected	ref	rs	note
+vmt-benchmarks/bv/array_max-3.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/bind_expands_vars2.c.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/bubblesort-2.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/bubblesort-3.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/bubblesort_init-1.vmt	safe	safe	timeout	reference solves it; port times out
+vmt-benchmarks/bv/bubblesort_init-2.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/bubblesort_init-3.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/byte_add_1_safe.c.vmt	safe	timeout	error(42)	port: Spacer interpolants invalid in every mode (unknown)
+vmt-benchmarks/bv/byte_add_2_safe.c.vmt	safe	error(-11)	error(42)	port: Spacer interpolants invalid in every mode (unknown)
+vmt-benchmarks/bv/byte_add_unsafe.c.vmt	unsafe	timeout	error(42)	port: Spacer interpolants invalid in every mode (unknown)
+vmt-benchmarks/bv/diskperf_simpl1.cil.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/floppy_simpl3.cil.vmt	safe	safe	timeout	reference solves it; port times out
+vmt-benchmarks/bv/floppy_simpl4.cil.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/floppy_simpl4_BUG.cil.vmt	unsafe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/interleave_bits_safe.c.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/jain_4_safe.c.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/jain_6_safe.c.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/jain_7_safe.c.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/ken-imp.c.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/kundu-bug-1.vmt	unsafe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/kundu-bug-2.vmt	unsafe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/mem_slave_tlm.1.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/mem_slave_tlm.2.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/mem_slave_tlm.3.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/mem_slave_tlm.4.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/mem_slave_tlm.5.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/nest-if.c.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/nest-len.c.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/nested.c.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/nested5.c.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/num_conversion_2_safe.c.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/pc_sfifo_1.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/pc_sfifo_2.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/pipeline-bug.vmt	unsafe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/pipeline.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/puzzle1.c.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/s3_clnt_1_safe.BV.c.cil.c.vmt	safe	safe	timeout	reference solves it; port times out
+vmt-benchmarks/bv/s3_clnt_2_safe.BV.c.cil.c.vmt	safe	safe	timeout	reference solves it; port times out
+vmt-benchmarks/bv/s3_clnt_3_safe.BV.c.cil.c.vmt	safe	safe	timeout	reference solves it; port times out
+vmt-benchmarks/bv/s3_srvr_2_safe.BV.c.cil.c.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/sendmail-close-angle.c.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/seq-proc.c.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/seq.c.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/seq2.c.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/simple_array_inversion-6.vmt	safe	safe	timeout	reference solves it; port times out
+vmt-benchmarks/bv/simple_array_inversion-7.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/simple_array_inversion-8.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/simple_array_inversion-9.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/simple_if.c.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/soft_float_4_safe.c.cil.c.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/token_ring.1.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/token_ring.2.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/transmitter.2.vmt	unsafe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/transmitter.3.vmt	unsafe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/up-nested.c.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/up2.c.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/up3.c.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/up4.c.vmt	safe	timeout	timeout	neither version solves it in 300 s
+vmt-benchmarks/bv/up5.c.vmt	safe	timeout	timeout	neither version solves it in 300 s
