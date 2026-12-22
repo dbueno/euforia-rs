@@ -15,7 +15,7 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use crate::expr::{mk_and, mk_or};
+use crate::expr::{df_iter, mk_and, mk_or};
 use crate::z3::{Expr, FuncDecl, Sort};
 
 #[derive(Debug)]
@@ -536,6 +536,9 @@ impl Builder {
     }
 
     fn apply(&mut self, h: &str, args: &[Expr], s: &Sexp) -> Result<Expr> {
+        if self.globals.contains_key(h) {
+            return self.apply_declared(h, args, s);
+        }
         let n = args.len();
         let arity = |k: usize| -> Result<()> {
             if n == k {
@@ -577,6 +580,10 @@ impl Builder {
                 if n < 2 {
                     return err(format!("= expects at least 2 arguments: {s}"));
                 }
+                let sort = args[0].sort();
+                if args[1..].iter().any(|arg| arg.sort() != sort) {
+                    return err(format!("= expects arguments of the same sort: {s}"));
+                }
                 let eqs: Vec<Expr> = args.windows(2).map(|w| w[0].eq_raw(&w[1])).collect();
                 mk_and(&eqs)
             }
@@ -591,6 +598,9 @@ impl Builder {
             }
             "ite" => {
                 arity(3)?;
+                if !args[0].is_bool() || args[1].sort() != args[2].sort() {
+                    return err(format!("ite expects a Boolean condition and branches of the same sort: {s}"));
+                }
                 if args[1] == args[2] || args[0].is_true() {
                     args[1].clone()
                 } else if args[0].is_false() {
@@ -684,31 +694,34 @@ impl Builder {
                 arity(3)?;
                 args[0].store(&args[1], &args[2])
             }
-            _ => {
-                if let Some(b) = self.globals.get(h) {
-                    match b {
-                        Binding::Fun(f) => {
-                            if f.arity() != n {
-                                return err(format!("wrong number of arguments to {h}: {s}"));
-                            }
-                            return Ok(f.apply(args));
-                        }
-                        Binding::Macro(params, body) => {
-                            if params.len() != n {
-                                return err(format!("wrong number of arguments to {h}: {s}"));
-                            }
-                            let body = body.clone();
-                            let scope: Scope =
-                                params.iter().map(|(p, _)| p.clone()).zip(args.iter().cloned().map(Ok)).collect();
-                            let mut env = vec![scope];
-                            return self.term(&body, &mut env);
-                        }
-                        Binding::Const(_) => {}
-                    }
-                }
-                return err(format!("unsupported operator {h} in {s}"));
-            }
+            _ => return err(format!("unsupported operator {h} in {s}")),
         })
+    }
+
+    fn apply_declared(&mut self, h: &str, args: &[Expr], s: &Sexp) -> Result<Expr> {
+        let n = args.len();
+        if let Some(b) = self.globals.get(h) {
+            match b {
+                Binding::Fun(f) => {
+                    if f.arity() != n {
+                        return err(format!("wrong number of arguments to {h}: {s}"));
+                    }
+                    return Ok(f.apply(args));
+                }
+                Binding::Macro(params, body) => {
+                    if params.len() != n {
+                        return err(format!("wrong number of arguments to {h}: {s}"));
+                    }
+                    let body = body.clone();
+                    let scope: Scope =
+                        params.iter().map(|(p, _)| p.clone()).zip(args.iter().cloned().map(Ok)).collect();
+                    let mut env = vec![scope];
+                    return self.term(&body, &mut env);
+                }
+                Binding::Const(_) => {}
+            }
+        }
+        err(format!("unsupported operator {h} in {s}"))
     }
 }
 
@@ -872,6 +885,16 @@ pub fn parse_vmt(src: &str) -> Result<Vmt> {
             Some(bg)
         }
     };
+    for (annotation, term) in [
+        (":init", Some(&init)),
+        (":trans", Some(&trans)),
+        (":invar-property", Some(&property)),
+        (":background", background.as_ref()),
+    ] {
+        if term.is_some_and(|e| df_iter(e).iter().any(Expr::is_quantifier)) {
+            return err(format!("quantified formulas are unsupported in {annotation}"));
+        }
+    }
     Ok(Vmt { state_vars, init, trans, property, background })
 }
 
@@ -901,5 +924,45 @@ mod tests {
             (define-fun .p () Bool (! (= a a) :invar-property 0))";
         let v = parse_vmt(src).unwrap();
         assert_eq!(v.init.to_string(), "(= a #x00000005)");
+    }
+
+    #[test]
+    fn quoted_builtins_resolve_without_declarations() {
+        let vmt = parse_vmt(
+            "(declare-fun x () Bool)
+             (define-fun .i () Bool (! (|not| x) :init true))
+             (define-fun .t () Bool (! true :trans true))
+             (define-fun .p () Bool (! (= (|bvadd| #b01 #b01) #b10) :invar-property 0))",
+        ).unwrap();
+        assert_eq!(vmt.init.op(), crate::z3::Op::Not);
+        assert!(vmt.property.simplify().is_true());
+    }
+
+    #[test]
+    fn declared_function_shadows_builtin() {
+        for (declaration, head) in [("bvadd", "bvadd"), ("|bvadd|", "bvadd"), ("bvadd", "|bvadd|")] {
+            let src = format!("(declare-fun {declaration} ((_ BitVec 3) (_ BitVec 3)) (_ BitVec 3))
+                (define-fun .i () Bool (! true :init true))
+                (define-fun .t () Bool (! true :trans true))
+                (define-fun .p () Bool (! (= ({head} #b001 #b001) #b010) :invar-property 0))");
+            let vmt = parse_vmt(&src).unwrap();
+            assert_eq!(vmt.property.arg(0).op(), crate::z3::Op::Uninterpreted);
+        }
+    }
+
+    #[test]
+    fn rejects_quantified_system_formulas() {
+        let quantified = "(forall ((i (_ BitVec 3))) (= (bvand i i) i))";
+        let plain = ["true"; 3];
+        for (i, annotation) in [":init", ":trans", ":invar-property"].into_iter().enumerate() {
+            let mut terms = plain;
+            terms[i] = quantified;
+            let [init, trans, property] = terms;
+            let src = format!("(define-fun .i () Bool (! {init} :init true))
+                (define-fun .t () Bool (! {trans} :trans true))
+                (define-fun .p () Bool (! {property} :invar-property 0))");
+            let error = parse_vmt(&src).err().expect("quantifier should be rejected");
+            assert_eq!(error.0, format!("quantified formulas are unsupported in {annotation}"));
+        }
     }
 }

@@ -15,7 +15,6 @@ options:
       --true-exit-status=N         exit with N if the property holds
       --false-exit-status=N        exit with N if the property fails
       --no-abstract-arrays         leave array theory intact at abstract level
-      --abstract-selects-freshly   abstract array selects as fresh terms
       --use-only-bmc-refinement    use BMC exclusively for refinement
       --one-shot-bmc-slicing       slice T during one-shot BMC refinement
       --verify-invariant           check that the invariant is inductive at
@@ -26,6 +25,7 @@ options:
 
 /// Options of the C++ euforia this port accepts but does not implement.
 const UNSUPPORTED: &[&str] = &[
+    "abstract-selects-freshly",
     "use-layered-refinement-queries",
     "use-refinement-queries-without-t",
     "dump-queries",
@@ -94,7 +94,6 @@ fn parse_args() -> Args {
             "true-exit-status" => a.true_exit = int(&value("true-exit-status"), "true-exit-status"),
             "false-exit-status" => a.false_exit = int(&value("false-exit-status"), "false-exit-status"),
             "no-abstract-arrays" => a.cfg.no_abstract_arrays = true,
-            "abstract-selects-freshly" => a.cfg.abstract_array_select_fresh = true,
             "use-only-bmc-refinement" => a.cfg.use_only_bmc_refinement = true,
             "use-one-shot-bmc-refinement" => {}
             "one-shot-bmc-slicing" => a.cfg.use_osbmc_slicing = true,

@@ -42,6 +42,34 @@ fn tstest3_fails() {
     assert!(!check_file("tstest3_unsafe.vmt"));
 }
 
+#[test]
+fn invariant_verification_constrains_successors_with_background() {
+    let src = "(declare-fun x () (_ BitVec 2))
+        (declare-fun xp () (_ BitVec 2))
+        (define-fun .s () (_ BitVec 2) (! x :next xp))
+        (define-fun .i () Bool (! (= x #b00) :init true))
+        (define-fun .t () Bool (! (= xp (bvadd x #b01)) :trans true))
+        (define-fun .p () Bool (! (distinct x #b10) :invar-property 0))
+        (define-fun .b () Bool (! (bvult x #b10) :background true))";
+    let mut cts = euforia::parse(src).unwrap();
+    euforia::verify_invariant(&cts, &[]).unwrap();
+    cts.background = None;
+    assert!(euforia::verify_invariant(&cts, &[]).unwrap_err().contains("consecution"));
+}
+
+#[test]
+fn store_round_trips_with_array_theory_enabled() {
+    let bv = Sort::bv(3);
+    let array = Expr::constant("a", &Sort::array(&bv, &bv));
+    let index = Expr::bv_val_u64(1, 3);
+    let value = Expr::bv_val_u64(2, 3);
+    let store = array.store(&index, &value);
+    let cfg = Config { no_abstract_arrays: true, ..Config::default() };
+    let mut manager = euforia::abstraction::AbstractionManager::new(&cfg);
+    let abstract_store = manager.abstract_expr(&store);
+    assert_eq!(manager.concretize(&abstract_store), store);
+}
+
 fn bool_system() -> (TransitionSystem, Vec<StateVar>) {
     let mut ts = TransitionSystem::new(Expr::bool_val(true), Expr::bool_val(true), Expr::bool_val(true), None);
     let mut vars = Vec::new();
