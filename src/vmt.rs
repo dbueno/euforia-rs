@@ -809,7 +809,7 @@ pub fn parse_vmt(src: &str) -> Result<Vmt> {
     let mut trans = Vec::new();
     let mut property = None;
     let mut background = None;
-    let mut background_args: Vec<Option<Expr>> = Vec::new();
+    let mut background_args = HashMap::new();
     let mut state_vars: Vec<(Expr, Expr)> = Vec::new();
     let mut seen_next: HashMap<Expr, ()> = HashMap::new();
     for a in &b.annotations {
@@ -844,16 +844,19 @@ pub fn parse_vmt(src: &str) -> Result<Vmt> {
                 }
                 state_vars.push((a.term.clone(), next));
             }
-            "background" => background = Some(a.term.clone()),
+            "background" => {
+                if background.replace(a.term.clone()).is_some() {
+                    return err("multiple :background assertions");
+                }
+            }
             "background-arg" => {
                 let idx: usize = a
                     .value
                     .parse()
                     .map_err(|_| ParseError(format!("invalid background-arg index {}", a.value)))?;
-                if background_args.len() <= idx {
-                    background_args.resize(idx + 1, None);
+                if background_args.insert(idx, a.term.clone()).is_some() {
+                    return err(format!("duplicate :background-arg {idx}"));
                 }
-                background_args[idx] = Some(a.term.clone());
             }
             _ => {}
         }
@@ -867,26 +870,29 @@ pub fn parse_vmt(src: &str) -> Result<Vmt> {
     let init = crate::expr::mk_and(&init);
     let trans = crate::expr::mk_and(&trans);
     let property = property.ok_or_else(|| ParseError(":invar-property not found".into()))?;
-    let background = match background {
-        None => None,
-        Some(bg) => {
-            let mut bg = bg.simplify();
-            if !background_args.is_empty() && bg.is_quantifier() {
-                // De Bruijn index 0 is the last bound variable, so the
-                // arguments are given in reverse.
-                let mut args: Vec<Expr> = background_args
-                    .into_iter()
-                    .map(|a| a.unwrap_or_else(|| Expr::bool_val(true)))
-                    .collect();
-                args.reverse();
-                bg = bg.quantifier_body().substitute_vars(&args);
-            }
-            if bg.is_true() || bg.is_false() || !bg.is_bool() {
-                return err(format!("bad background assertion in vmt: {bg}"));
-            }
-            Some(bg)
+    if !background_args.is_empty() {
+        let Some(bg) = background.as_ref().filter(|b| b.is_quantifier()) else {
+            return err(":background-arg requires a quantified :background");
+        };
+        // Simplification can discard unused binders, changing argument positions.
+        let sorts = bg.binder_sorts();
+        if background_args.len() != sorts.len() {
+            return err("wrong number of :background-arg annotations");
         }
-    };
+        let mut args = Vec::new();
+        for (i, sort) in sorts.iter().enumerate().rev() {
+            let arg = background_args.remove(&i).ok_or_else(|| ParseError(format!("missing :background-arg {i}")))?;
+            if arg.sort() != *sort {
+                return err(format!("wrong sort for :background-arg {i}"));
+            }
+            args.push(arg);
+        }
+        background = Some(bg.quantifier_body().substitute_vars(&args));
+    }
+    if background.as_ref().is_some_and(|bg| !bg.is_bool()) {
+        return err(":background requires a Boolean term");
+    }
+    let background = background.map(|bg| bg.simplify());
     for (annotation, term) in [
         (":init", Some(&init)),
         (":trans", Some(&trans)),

@@ -363,3 +363,28 @@ fn cyclic_paths_are_rejected_before_installing_steps() {
     assert_eq!(g.steps().len(), 2);
     assert!(!g.steps().last().unwrap().has_transition());
 }
+
+#[test]
+fn instantiate_background_before_removing_unused_binders() {
+    let src = "(declare-fun x () Bool) (declare-fun xn () Bool)
+        (define-fun .x () Bool (! x :next xn))
+        (declare-fun f (Bool) Bool)
+        (define-fun .b () Bool (! (forall ((a Bool) (b Bool)) (f a)) :background true))
+        (define-fun .a () Bool (! x :background-arg 0))
+        (define-fun .a1 () Bool (! (not x) :background-arg 1))
+        (define-fun .i () Bool (! x :init true))
+        (define-fun .t () Bool (! (= xn x) :trans true))
+        (define-fun .p () Bool (! (f x) :invar-property 0))";
+    let ts = euforia::parse(src).unwrap();
+    assert_eq!(ts.background.as_ref(), Some(&ts.property));
+    assert!(matches!(euforia::check(ts, &Config::default()).verdict, Verdict::Safe { .. }));
+    for bad in [
+        src.replace("arg 1", "arg 0"),
+        src.replace("arg 1", "arg 2"),
+        src.replace(":background-arg 1", ":other 1"),
+        src.replace("(b Bool)", "(b (_ BitVec 2))"),
+        src.replace("arg 1", "arg 999999999"),
+    ] {
+        assert!(euforia::parse(&bad).is_err());
+    }
+}

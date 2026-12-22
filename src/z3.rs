@@ -671,6 +671,15 @@ impl Expr {
         unsafe { Expr::new(Z3_simplify_ex(ctx(), self.ast, p.raw), "simplify_ex") }
     }
 
+    pub(crate) fn binder_sorts(&self) -> Vec<Sort> {
+        assert!(self.is_quantifier());
+        unsafe {
+            (0..Z3_get_quantifier_num_bound(ctx(), self.ast))
+                .map(|i| Sort::new(Z3_get_quantifier_bound_sort(ctx(), self.ast, i), "get_quantifier_bound_sort"))
+                .collect()
+        }
+    }
+
     pub fn quantifier_body(&self) -> Expr {
         unsafe { Expr::new(Z3_get_quantifier_body(ctx(), self.ast), "get_quantifier_body") }
     }
