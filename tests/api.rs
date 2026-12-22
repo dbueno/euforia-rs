@@ -339,3 +339,27 @@ fn native_array_projection_retains_reads_with_negated_indices() {
         euforia::verify_invariant(&ts, &invariant).unwrap();
     }
 }
+
+#[test]
+fn cyclic_paths_are_rejected_before_installing_steps() {
+    use euforia::{cube::TimedCube, model::AbstractModel, reach::ReachabilityGraph};
+    use std::rc::Rc;
+    let mut s = Solver::new();
+    assert_eq!(s.check(&[]), CheckResult::Sat);
+    let m = Rc::new(AbstractModel::new(s.model()));
+    let a = TimedCube::new(Rc::new(Cube::new()), 0);
+    let b = TimedCube::new(Rc::new(Cube::new()), 1);
+    for target in [&a, &b] {
+        let mut g = ReachabilityGraph::new();
+        g.add_reachable(&a, target, m.clone(), Default::default());
+        g.add_reachable(target, &a, m.clone(), Default::default());
+        assert!(g.set_init(a.clone()).is_err());
+        assert!(!g.has_init());
+        assert!(g.steps().is_empty());
+    }
+    let mut g = ReachabilityGraph::new();
+    g.add_reachable(&a, &b, m, Default::default());
+    g.set_init(a).unwrap();
+    assert_eq!(g.steps().len(), 2);
+    assert!(!g.steps().last().unwrap().has_transition());
+}

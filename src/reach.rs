@@ -89,36 +89,28 @@ impl ReachabilityGraph {
     }
 
     /// Marks i as the initial state, making the graph a counterexample.
-    pub fn set_init(&mut self, i: TimedCube) {
+    pub fn set_init(&mut self, i: TimedCube) -> Result<(), String> {
         let mut touched = HashSet::new();
-        let mut t = i.cube().id;
-        touched.insert(t);
-        while let Some(tr) = self.transitions.get(&t) {
-            t = tr.next.cube().id;
-            if !touched.insert(t) {
-                break;
-            }
-        }
-        self.transitions.retain(|k, _| touched.contains(k));
-        self.init = Some(i);
-        self.steps.clear();
-        let mut cur = self.init.clone();
-        let mut index = 0;
+        let mut steps = Vec::new();
+        let mut cur = Some(i.clone());
         while let Some(c) = cur {
+            if !touched.insert(c.cube().id) {
+                return Err(format!("cycle in counterexample at cube {}", c.cube().id));
+            }
             let tr = self.transitions.get(&c.cube().id);
-            self.steps.push(ReachStep {
+            steps.push(ReachStep {
                 state: c.clone(),
                 next_state: tr.map(|t| t.next.clone()),
                 step_model: tr.map(|t| t.model.clone()),
                 slice: tr.map(|t| t.slice.clone()),
-                index,
+                index: steps.len(),
             });
-            index += 1;
             cur = tr.map(|t| t.next.clone());
-            if index > touched.len() {
-                break;
-            }
         }
+        self.transitions.retain(|k, _| touched.contains(k));
+        self.init = Some(i);
+        self.steps = steps;
+        Ok(())
     }
 
     pub fn has_init(&self) -> bool {

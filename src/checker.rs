@@ -241,7 +241,7 @@ impl<'a> Checker<'a> {
             self.stats.num_backward_reach += 1;
             let s = store[idx].clone();
             if s.frame == 0 {
-                graph.set_init(s);
+                graph.set_init(s).unwrap_or_else(|err| crate::fatal!("{err}"));
                 self.reach_graph = Some(graph);
                 return true;
             }

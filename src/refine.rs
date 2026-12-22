@@ -729,7 +729,7 @@ mod tests {
         let cfg = Config::default();
         let axsys = AbstractXsys::new(cts, &cfg);
         let mut graph = ReachabilityGraph::new();
-        graph.set_init(crate::cube::TimedCube::new(Rc::new(crate::cube::Cube::new()), 0));
+        graph.set_init(crate::cube::TimedCube::new(Rc::new(crate::cube::Cube::new()), 0)).unwrap();
         let bmc = Bmc::new(&axsys, &cfg, &graph);
         assert_eq!(bmc.check(&mut make_solver(&axsys)), CheckResult::Unsat);
     }
