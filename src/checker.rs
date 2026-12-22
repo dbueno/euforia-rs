@@ -357,6 +357,8 @@ impl<'a> Checker<'a> {
                     SolveParams { extract_model: false, no_ind: true },
                 );
                 if s.frame > 0 {
+                    #[cfg(debug_assertions)]
+                    self.check_propagated_cube(&s);
                     self.add_blocked_cube(&s);
                     if cube.len() == 1 && cube.get(0) == &notp && s.frame == self.depth() {
                         if self.frames[k].is_empty() {
@@ -375,6 +377,51 @@ impl<'a> Checker<'a> {
             k += 1;
         }
         false
+    }
+
+    #[cfg(debug_assertions)]
+    fn check_propagated_cube(&self, s: &TimedCube) {
+        let mut solver = Solver::new();
+        solver.add(&self.axsys.abstract_background());
+        if let Some(b) = &self.axsys.ts.background {
+            solver.add(b);
+        }
+        for lemma in &self.forward_lemmas {
+            solver.add(&lemma.as_expr());
+        }
+
+        solver.push();
+        solver.add(&self.axsys.ts.init);
+        solver.add(&s.cube().as_expr());
+        match solver.check(&[]) {
+            CheckResult::Sat => panic!(
+                "propagated cube at F{} overlaps I: {}\n{}",
+                s.frame, s.cube(), solver.model()
+            ),
+            CheckResult::Unknown => log!(0, "debug: cannot check initial overlap for F{}: {}", s.frame, solver.reason_unknown()),
+            CheckResult::Unsat => {}
+        }
+        solver.pop();
+
+        let predecessor_frame = if s.frame == self.frame_inf() { s.frame } else { s.frame - 1 };
+        if predecessor_frame == 0 {
+            solver.add(&self.axsys.ts.init);
+        }
+        for cube in self.frames[predecessor_frame as usize..].iter().flatten() {
+            solver.add(&cube.negation());
+        }
+        for assertion in self.axsys.transition_assertions() {
+            solver.add(&assertion);
+        }
+        solver.add(&s.cube().as_expr_next());
+        match solver.check(&[]) {
+            CheckResult::Sat => panic!(
+                "propagated cube at F{} has a predecessor in F{predecessor_frame}: {}\n{}",
+                s.frame, s.cube(), solver.model()
+            ),
+            CheckResult::Unknown => log!(0, "debug: cannot check predecessor for propagated cube at F{}: {}", s.frame, solver.reason_unknown()),
+            CheckResult::Unsat => {}
+        }
     }
 
     fn add_blocked_cube(&mut self, s: &TimedCube) {
@@ -606,6 +653,11 @@ impl<'a> Checker<'a> {
 
     pub fn add_lemma(&mut self, l: Rc<Lemma>) {
         self.staged_lemmas.push(l);
+    }
+
+    #[cfg(debug_assertions)]
+    pub(crate) fn has_new_staged_lemma(&self) -> bool {
+        self.staged_lemmas.iter().any(|lemma| !self.dedup_lemmas.contains(&normalize(&lemma.as_expr())))
     }
 
     fn flush_staged_lemmas(&mut self) {

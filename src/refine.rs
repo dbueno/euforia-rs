@@ -6,6 +6,8 @@
 //! lemmas that rule the counterexample out of the abstract search; a feasible
 //! BMC query is a concrete counterexample.
 
+#[cfg(debug_assertions)]
+use std::collections::BTreeSet;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -62,12 +64,22 @@ pub struct Refiner<'a> {
     /// concrete solver for refinement queries; holds the VMT background
     solver: Solver,
     recent_lemmas: Vec<Rc<Lemma>>,
+    #[cfg(debug_assertions)]
+    previous_path: Vec<(BTreeSet<Expr>, BTreeSet<Expr>)>,
     pub stats: Stats,
 }
 
 impl<'a> Refiner<'a> {
     pub fn new(axsys: &'a AbstractXsys, cfg: &'a Config) -> Refiner<'a> {
-        Refiner { axsys, cfg, solver: make_solver(axsys), recent_lemmas: Vec::new(), stats: Stats::default() }
+        Refiner {
+            axsys,
+            cfg,
+            solver: make_solver(axsys),
+            recent_lemmas: Vec::new(),
+            #[cfg(debug_assertions)]
+            previous_path: Vec::new(),
+            stats: Stats::default(),
+        }
     }
 
     /// Refines the abstraction with the counterexample in `g`, sending lemmas
@@ -76,14 +88,42 @@ impl<'a> Refiner<'a> {
     pub fn refine(&mut self, g: &ReachabilityGraph, chk: &mut Checker) -> Option<Counterexample> {
         log!(1, "refining ({} steps)", g.cx_length());
         let t0 = std::time::Instant::now();
+        #[cfg(debug_assertions)]
+        let old_background = self.axsys.abstract_background();
         let mut refined = false;
         if !self.cfg.use_only_bmc_refinement {
             refined = self.refine_states(g, chk) || self.refine_steps(g, chk);
         }
         let ret = if refined { None } else { self.refine_with_bmc(g, chk) };
+        #[cfg(debug_assertions)]
+        if ret.is_none() {
+            self.check_refinement_progress(g, chk, &old_background);
+        }
         self.recent_lemmas.clear();
         self.stats.secs += t0.elapsed().as_secs_f64();
         ret
+    }
+
+    #[cfg(debug_assertions)]
+    fn check_refinement_progress(&mut self, g: &ReachabilityGraph, chk: &Checker, old_background: &Expr) {
+        if !chk.has_new_staged_lemma() && self.axsys.abstract_background() == *old_background {
+            log!(0, "debug: refinement of {}-state path added no new lemma or background constraint", g.cx_length());
+        }
+        let path: Vec<_> = g.steps().iter()
+            .map(|step| {
+                let state = step.state().lits().iter().map(crate::expr::normalize).collect();
+                let input = if step.has_transition() {
+                    step.input().iter().map(crate::expr::normalize).collect()
+                } else {
+                    BTreeSet::new()
+                };
+                (state, input)
+            })
+            .collect();
+        if path == self.previous_path {
+            log!(0, "debug: same {}-state abstract counterexample recurred after refinement", g.cx_length());
+        }
+        self.previous_path = path;
     }
 
     fn model_falsifies_recent_lemma(&self, step: &ReachStep) -> bool {
@@ -171,9 +211,27 @@ impl<'a> Refiner<'a> {
 
     fn learn(&mut self, lemma: Lemma, chk: &mut Checker) {
         log!(2, "learning lemma {}: {}", lemma.number, lemma.as_expr());
+        #[cfg(debug_assertions)]
+        self.check_lemma(&lemma);
         let l = Rc::new(lemma);
         self.recent_lemmas.push(l.clone());
         chk.add_lemma(l);
+    }
+
+    #[cfg(debug_assertions)]
+    fn check_lemma(&self, lemma: &Lemma) {
+        let mut solver = make_solver(self.axsys);
+        let cts = &self.axsys.cts;
+        if let Some(background) = &cts.background {
+            solver.add(&cts.prime(background));
+        }
+        let concrete = self.axsys.concretize(&lemma.as_expr());
+        solver.add(&expr_not(&concrete));
+        match solver.check(&[]) {
+            CheckResult::Sat => panic!("learned lemma {} is invalid: {concrete}\n{}", lemma.number, solver.model()),
+            CheckResult::Unknown => log!(0, "debug: cannot check lemma {}: {}", lemma.number, solver.reason_unknown()),
+            CheckResult::Unsat => {}
+        }
     }
 
     /// Learns the negation of an abstract MUS as a lemma. A lemma only over
