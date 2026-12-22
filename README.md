@@ -37,6 +37,30 @@ It prints `true(unreach-call)` if the invariant property holds and
   verdicts
 - `-v N`: log progress to stderr
 
+## Input and proof semantics
+
+The selected property (`:invar-property 0`) and each `:invar` constraint
+must be Boolean predicates over current state variables. Inputs may occur
+in transitions. A property that mentions an input or next-state variable
+is rejected. Quantified state formulas are unsupported.
+
+Every `:invar` constraint is conjoined with the optional `:background`
+assertion. The resulting predicate must hold initially and at each
+successor. An inconsistent background gives an empty state space, so
+every safety property holds vacuously. For a quantified background template,
+supply one `:background-arg` per binder, numbered from zero in declaration
+order, including unused binders. Instantiation precedes simplification.
+
+User-defined functions are supported, though Spacer may be unable to
+interpolate a particular query. If refinement exhausts its interpolation
+modes without a valid interpolant, the CLI reports `unknown` and exits 42.
+
+Rust callers can use `try_check` to handle invalid properties and
+`Solver::try_add` to handle invalid assertions. The convenience wrappers
+`check` and `Solver::add` panic on those errors. Call `prepare()` after
+changing state variables before calling `verify_invariant` or priming terms.
+`ReachabilityGraph::set_init` returns an error for a cyclic path.
+
 ## Tests
 
 ```sh
