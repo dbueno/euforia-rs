@@ -655,7 +655,6 @@ impl<'a> Checker<'a> {
         self.staged_lemmas.push(l);
     }
 
-    #[cfg(debug_assertions)]
     pub(crate) fn has_new_staged_lemma(&self) -> bool {
         self.staged_lemmas.iter().any(|lemma| !self.dedup_lemmas.contains(&normalize(&lemma.as_expr())))
     }

@@ -6,9 +6,7 @@
 //! lemmas that rule the counterexample out of the abstract search; a feasible
 //! BMC query is a concrete counterexample.
 
-#[cfg(debug_assertions)]
-use std::collections::BTreeSet;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::abstraction::AbstractXsys;
@@ -64,8 +62,8 @@ pub struct Refiner<'a> {
     /// concrete solver for refinement queries; holds the VMT background
     solver: Solver,
     recent_lemmas: Vec<Rc<Lemma>>,
-    #[cfg(debug_assertions)]
     previous_path: Vec<(BTreeSet<Expr>, BTreeSet<Expr>)>,
+    previous_stalled: bool,
     pub stats: Stats,
 }
 
@@ -76,8 +74,8 @@ impl<'a> Refiner<'a> {
             cfg,
             solver: make_solver(axsys),
             recent_lemmas: Vec::new(),
-            #[cfg(debug_assertions)]
             previous_path: Vec::new(),
+            previous_stalled: false,
             stats: Stats::default(),
         }
     }
@@ -88,27 +86,33 @@ impl<'a> Refiner<'a> {
     pub fn refine(&mut self, g: &ReachabilityGraph, chk: &mut Checker) -> Option<Counterexample> {
         log!(1, "refining ({} steps)", g.cx_length());
         let t0 = std::time::Instant::now();
-        #[cfg(debug_assertions)]
         let old_background = self.axsys.abstract_background();
         let mut refined = false;
         if !self.cfg.use_only_bmc_refinement {
             refined = self.refine_states(g, chk) || self.refine_steps(g, chk);
         }
-        let ret = if refined { None } else { self.refine_with_bmc(g, chk) };
+        // A different path can still make progress with the existing
+        // lemmas. Escalate when the same path stalls twice in succession.
+        let stalled = refined && !chk.has_new_staged_lemma() && self.axsys.abstract_background() == old_background;
+        let repeated = (stalled || cfg!(debug_assertions)) && self.repeated_path(g);
+        let retry = stalled && self.previous_stalled && repeated;
+        self.previous_stalled = stalled;
+        let ret = if refined && !retry { None } else { self.refine_with_bmc(g, chk) };
         #[cfg(debug_assertions)]
         if ret.is_none() {
-            self.check_refinement_progress(g, chk, &old_background);
+            if !chk.has_new_staged_lemma() && self.axsys.abstract_background() == old_background {
+                log!(0, "debug: refinement of {}-state path added no new lemma or background constraint", g.cx_length());
+            }
+            if repeated {
+                log!(0, "debug: same {}-state abstract counterexample recurred after refinement", g.cx_length());
+            }
         }
         self.recent_lemmas.clear();
         self.stats.secs += t0.elapsed().as_secs_f64();
         ret
     }
 
-    #[cfg(debug_assertions)]
-    fn check_refinement_progress(&mut self, g: &ReachabilityGraph, chk: &Checker, old_background: &Expr) {
-        if !chk.has_new_staged_lemma() && self.axsys.abstract_background() == *old_background {
-            log!(0, "debug: refinement of {}-state path added no new lemma or background constraint", g.cx_length());
-        }
+    fn repeated_path(&mut self, g: &ReachabilityGraph) -> bool {
         let path: Vec<_> = g.steps().iter()
             .map(|step| {
                 let state = step.state().lits().iter().map(crate::expr::normalize).collect();
@@ -120,10 +124,9 @@ impl<'a> Refiner<'a> {
                 (state, input)
             })
             .collect();
-        if path == self.previous_path {
-            log!(0, "debug: same {}-state abstract counterexample recurred after refinement", g.cx_length());
-        }
+        let repeated = path == self.previous_path;
         self.previous_path = path;
+        repeated
     }
 
     fn model_falsifies_recent_lemma(&self, step: &ReachStep) -> bool {
