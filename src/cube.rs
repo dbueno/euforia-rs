@@ -104,7 +104,6 @@ impl Cube {
 
     /// The clause that is the negation of this cube.
     pub fn negation(&self) -> Expr {
-        assert!(!self.lits.is_empty(), "negation of empty cube");
         let v: Vec<Expr> = self.lits.iter().map(expr_not).collect();
         mk_or(&v)
     }
