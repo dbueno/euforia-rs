@@ -89,9 +89,9 @@ pub fn check(cts: TransitionSystem, cfg: &Config) -> Outcome {
     }
 }
 
-/// Checks that `property & invariant` is a concrete inductive invariant:
-/// it holds initially and is preserved by T. Returns a description of the
-/// first failed check.
+/// Checks that `property & invariant` holds initially and is preserved by
+/// transitions between states satisfying the background assertion.
+/// Returns a description of the first failed check.
 pub fn verify_invariant(cts: &TransitionSystem, invariant: &[Expr]) -> Result<(), String> {
     let mut inv_parts = invariant.to_vec();
     inv_parts.push(cts.property.clone());
@@ -110,6 +110,9 @@ pub fn verify_invariant(cts: &TransitionSystem, invariant: &[Expr]) -> Result<()
     s.pop();
     s.add(&inv);
     s.add(&cts.trans);
+    if let Some(b) = &cts.background {
+        s.add(&cts.prime(b));
+    }
     s.add(&expr_not(&cts.prime(&inv)));
     match s.check(&[]) {
         CheckResult::Unsat => Ok(()),

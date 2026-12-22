@@ -359,8 +359,8 @@ pub fn df_iter(e: &Expr) -> Vec<Expr> {
 //^----------------------------------------------------------------------------^
 // rewriting
 
-/// Rebuilds e with new arguments. Equality, if-then-else, select, and distinct
-/// are rebuilt through their constructors so that argument sorts may change.
+/// Rebuilds e with new arguments, using constructors for operators whose
+/// argument sorts may change.
 pub fn rebuild(e: &Expr, args: &[Expr]) -> Expr {
     if e.is_quantifier() {
         return e.update_term(args);
@@ -372,6 +372,7 @@ pub fn rebuild(e: &Expr, args: &[Expr]) -> Expr {
         Op::Eq => expr_eq(&args[0], &args[1]),
         Op::Ite => Expr::ite(&args[0], &args[1], &args[2]),
         Op::Select => args[0].select(&args[1]),
+        Op::Store => args[0].store(&args[1], &args[2]),
         Op::Distinct => Expr::distinct_raw(args),
         _ => e.decl().apply(args),
     }

@@ -129,7 +129,6 @@ pub fn normalize_relations(e: &Expr, rw: &mut Rewriter) -> Expr {
 
 pub struct AbstractionManager {
     abstract_arrays: bool,
-    select_fresh: bool,
     /// concrete variable -> abstract variable
     subst: HashMap<Expr, Expr>,
     /// abstract term -> concrete term
@@ -147,7 +146,6 @@ impl AbstractionManager {
     pub fn new(cfg: &Config) -> AbstractionManager {
         AbstractionManager {
             abstract_arrays: !cfg.no_abstract_arrays,
-            select_fresh: cfg.abstract_array_select_fresh,
             subst: HashMap::new(),
             reverse_subst: HashMap::new(),
             decls: HashMap::new(),
@@ -312,11 +310,7 @@ impl AbstractionManager {
             }
             Op::Select => {
                 if self.abstract_arrays {
-                    if self.select_fresh {
-                        self.abstract_fresh("SELECT", e)
-                    } else {
-                        self.uf_int_params("SELECT", e, Conc::Select, a)
-                    }
+                    self.uf_int_params("SELECT", e, Conc::Select, a)
                 } else {
                     a[0].select(&a[1])
                 }
@@ -336,22 +330,6 @@ impl AbstractionManager {
             Op::And => mk_and(a),
             _ => rebuild(e, a),
         }
-    }
-
-    fn abstract_fresh(&mut self, name: &str, e: &Expr) -> Expr {
-        let d = e.decl();
-        let mut full = name.to_string();
-        for i in 0..d.arity() {
-            full.push('_');
-            full.push_str(&e.arg(i).decl().name());
-            full.push('_');
-            full.push_str(&sort_name(&d.domain(i)));
-        }
-        full.push('_');
-        full.push_str(&sort_name(&d.range()));
-        let t = Expr::constant(&full, &self.abstract_sort(&d.range()));
-        self.reverse_subst.insert(t.clone(), e.clone());
-        t
     }
 
     pub fn concretize(&mut self, e: &Expr) -> Expr {
