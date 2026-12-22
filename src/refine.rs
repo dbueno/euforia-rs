@@ -597,7 +597,18 @@ impl<'a> Bmc<'a> {
         let query = Expr::exists(&qvars, &p_last_app);
         let result = fp.query(&query);
         if result != CheckResult::Unsat {
-            crate::fatal!("interpolation query is {result}: {}", fp.reason_unknown());
+            let reason = fp.reason_unknown();
+            let function = core.iter().flat_map(crate::expr::df_iter)
+                .find(|e| e.is_app() && e.op() == crate::z3::Op::Uninterpreted && e.num_args() > 0);
+            let detail = match function {
+                Some(f) => format!("query contains user-defined function {}", f.decl().name()),
+                None => "no interpolant available".to_owned(),
+            };
+            log!(0, "Spacer interpolation returned {result} (spacer.iuc={iuc}): {detail}");
+            if !reason.is_empty() && reason != "ok" {
+                log!(0, "Spacer reason: {reason}");
+            }
+            return Vec::new();
         }
         let answer = scrub_bit2bool(&fp.answer());
         log!(5, "fixedpoint answer:\n{answer}");

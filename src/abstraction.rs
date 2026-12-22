@@ -115,6 +115,9 @@ pub fn normalize_relations(e: &Expr, rw: &mut Rewriter) -> Expr {
             let left = if n.op() == Op::RotateLeft { count } else { width - count };
             crate::expr::rotate_left(&a[0], left)
         }
+        // Preserve congruence of f(x) and f(x + 0) after abstraction.
+        Op::Badd if a.len() == 2 && a[0].numeral_u64() == Some(0) => a[1].clone(),
+        Op::Badd if a.len() == 2 && a[1].numeral_u64() == Some(0) => a[0].clone(),
         Op::Band | Op::Bor | Op::Bxor | Op::Concat | Op::Badd | Op::Bmul if a.len() > 2 => {
             let mut r = a[a.len() - 1].clone();
             for x in a[..a.len() - 1].iter().rev() {

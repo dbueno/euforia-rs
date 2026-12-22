@@ -442,3 +442,17 @@ fn inconsistent_background_is_vacuously_safe_without_refinement() {
         euforia::verify_invariant(&ts, &invariant).unwrap();
     }
 }
+
+#[test]
+fn function_congruence_survives_addition_of_zero() {
+    let src = "(declare-fun x () (_ BitVec 2)) (declare-fun xn () (_ BitVec 2))
+        (define-fun .x () (_ BitVec 2) (! x :next xn))
+        (declare-fun f ((_ BitVec 2)) (_ BitVec 2))
+        (define-fun .i () Bool (! (and (= x #b00) (= (f x) #b00)) :init true))
+        (define-fun .t () Bool (! (= xn x) :trans true))
+        (define-fun .p () Bool (! (= (f (bvadd x #b00)) #b00) :invar-property 0))";
+    let ts = euforia::parse(src).unwrap();
+    let out = euforia::check(ts.clone(), &Config::default());
+    let Verdict::Safe { invariant } = out.verdict else { panic!("expected safety") };
+    euforia::verify_invariant(&ts, &invariant).unwrap();
+}
