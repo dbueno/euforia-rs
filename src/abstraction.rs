@@ -500,7 +500,7 @@ impl AbstractXsys {
                 distinct.insert(e.clone());
                 if e.is_app() {
                     let d = e.decl();
-                    if crate::expr::is_uconstant_decl(&d) {
+                    if self.is_numeral_constant(&e) {
                         uconsts.insert(d.clone());
                         uconst_occ += 1;
                     }
@@ -542,6 +542,10 @@ impl AbstractXsys {
 
     pub fn is_abstract_decl(&self, d: &FuncDecl) -> bool {
         self.absman.borrow().is_abstract_decl(d)
+    }
+
+    pub(crate) fn is_numeral_constant(&self, e: &Expr) -> bool {
+        self.absman.borrow().constants().contains(e)
     }
 
     pub fn constants(&self) -> ExprSet {
@@ -595,13 +599,22 @@ impl AbstractXsys {
             match n.op() {
                 Op::Not if a[0].op() == Op::Eq => {
                     let (x, y) = (a[0].arg(0), a[0].arg(1));
-                    if crate::expr::is_uconstant(&x) && crate::expr::is_uconstant(&y) {
+                    if self.is_numeral_constant(&x) && self.is_numeral_constant(&y) {
+                        Expr::bool_val(x != y)
+                    } else {
+                        rebuild(n, a)
+                    }
+                }
+                Op::Distinct => {
+                    let mut seen = std::collections::HashSet::new();
+                    if a.iter().any(|x| !seen.insert(x)) {
+                        Expr::bool_val(false)
+                    } else if a.iter().all(|x| self.is_numeral_constant(x)) {
                         Expr::bool_val(true)
                     } else {
                         rebuild(n, a)
                     }
                 }
-                Op::Distinct if a.iter().all(crate::expr::is_uconstant) => Expr::bool_val(true),
                 _ => rebuild(n, a),
             }
         })

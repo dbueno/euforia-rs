@@ -275,3 +275,22 @@ fn rust_xor_reports_initial_violation() {
     let Verdict::Unsafe(cx) = euforia::check(ts, &Config::default()).verdict else { panic!("expected violation") };
     assert_eq!(cx.length, 1);
 }
+
+#[test]
+fn preimage_folding_requires_distinct_registered_numerals() {
+    let ax = euforia::abstraction::AbstractXsys::new(bool_system().0, &Config::default());
+    let k = ax.abstract_expr(&Expr::bv_val_u64(0, 2));
+    let j = ax.abstract_expr(&Expr::bv_val_u64(1, 2));
+    let x = Expr::bool_const("$Key");
+    let y = Expr::bool_const("$Kind");
+    let different = Expr::distinct_raw(&[k.clone(), j.clone()]);
+    let repeated = Expr::distinct_raw(&[k.clone(), j, k.clone()]);
+    assert!(ax.simplify_preimage_lit(&different).is_true());
+    assert!(ax.simplify_preimage_lit(&repeated).is_false());
+    for lit in [
+        repeated, different, k.eq_raw(&k).not_raw(), x.eq_raw(&y).not_raw(), Expr::distinct_raw(&[x, y]),
+    ] {
+        let simplified = ax.simplify_preimage_lit(&lit);
+        assert_eq!(Solver::new().check(&[ax.abstract_background(), lit.xor(&simplified)]), CheckResult::Unsat);
+    }
+}

@@ -6,7 +6,7 @@ use indexmap::IndexMap;
 use crate::abstraction::AbstractXsys;
 use crate::cube::Cube;
 use crate::expr::{
-    df_iter, expr_distinct2, expr_eq, expr_not, is_literal, is_literal_false, is_literal_true, is_uconstant,
+    df_iter, expr_distinct2, expr_eq, expr_not, is_literal, is_literal_false, is_literal_true,
     is_uninterp, po_iter, strip_negation, ExprSet,
 };
 use crate::justify::Eval;
@@ -18,6 +18,7 @@ use crate::z3::{Expr, Model, Sort};
 pub struct UninterpretedPartition {
     /// model value -> terms with that value
     cells: IndexMap<Expr, ExprSet>,
+    numerals: ExprSet,
 }
 
 impl UninterpretedPartition {
@@ -49,7 +50,7 @@ impl UninterpretedPartition {
         let mut ret = ExprSet::new();
         let mut reps_by_sort: IndexMap<Sort, Vec<Expr>> = IndexMap::new();
         for elts in self.cells.values() {
-            let rep = elts.iter().find(|t| is_uconstant(t)).unwrap_or(&elts[0]).clone();
+            let rep = elts.iter().find(|t| self.numerals.contains(*t)).unwrap_or(&elts[0]).clone();
             reps_by_sort.entry(rep.sort()).or_default().push(rep.clone());
             let others: Vec<&Expr> = elts.iter().filter(|e| **e != rep).collect();
             for (i, cur) in others.iter().enumerate() {
@@ -67,7 +68,7 @@ impl UninterpretedPartition {
             for i in 0..reps.len() {
                 for j in i + 1..reps.len() {
                     // abstract constants are distinct by axiom
-                    if !is_uconstant(&reps[i]) || !is_uconstant(&reps[j]) {
+                    if !self.numerals.contains(&reps[i]) || !self.numerals.contains(&reps[j]) {
                         ret.insert(expr_distinct2(&reps[i], &reps[j]));
                     }
                 }
@@ -156,6 +157,9 @@ impl AbstractModel {
                 self.preds.insert(atom);
             }
         } else if is_uninterp(e) {
+            if axsys.is_numeral_constant(e) {
+                self.upart.numerals.insert(e.clone());
+            }
             self.upart.insert(e, &self.model);
         }
     }
