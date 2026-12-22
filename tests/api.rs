@@ -238,3 +238,40 @@ fn verification_refuses_stale_substitutions() {
     ts.delete_var("b");
     assert!(euforia::verify_invariant(&ts, &[]).unwrap_err().contains("prepare"));
 }
+
+#[test]
+fn justification_holds_in_model_and_implies_goal_on_reuse() {
+    use euforia::{expr::ExprSet, justify::ModelJustifier};
+    let a = Expr::bool_const("a");
+    let b = Expr::bool_const("b");
+    let both = Expr::and_raw(&[a.clone(), b.clone()]);
+    let partial = Expr::or_raw(&[both.clone(), b.not_raw()]);
+    for (assumptions, goal) in [
+        (vec![a.clone()], partial),
+        (vec![], a.eq_raw(&a)),
+        (vec![both.clone()], both),
+        (vec![a.clone(), b.not_raw()], a.xor(&b)),
+    ] {
+        let mut s = Solver::new();
+        assert_eq!(s.check(&assumptions), CheckResult::Sat);
+        let model = s.model();
+        let mut justifier = ModelJustifier::new(&model);
+        for _ in 0..2 {
+            let mut out = ExprSet::new();
+            justifier.compute_predicates([&goal], &mut out);
+            let cube = Expr::and_raw(&out.into_iter().collect::<Vec<_>>());
+            assert!(model.eval(&cube, true).is_true(), "{cube}");
+            assert_eq!(Solver::new().check(&[cube, goal.not_raw()]), CheckResult::Unsat);
+        }
+    }
+}
+
+#[test]
+fn rust_xor_reports_initial_violation() {
+    let (mut ts, v) = bool_system();
+    ts.init = Expr::and_raw(&[v[0].current.clone(), v[1].current.clone()]);
+    ts.trans = Expr::and_raw(&v.iter().map(|x| x.next.eq_raw(&x.current)).collect::<Vec<_>>());
+    ts.property = v[0].current.xor(&v[1].current);
+    let Verdict::Unsafe(cx) = euforia::check(ts, &Config::default()).verdict else { panic!("expected violation") };
+    assert_eq!(cx.length, 1);
+}

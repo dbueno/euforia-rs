@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 use crate::expr::{expr_distinct, expr_eq, expr_not, expr_or, is_literal_false, is_literal_true, rebuild, ExprSet};
 use crate::z3::{Expr, Model, Op};
 
-/// Evaluation in a model without completion.
+/// Evaluation in a shared model, optionally completing missing interpretations.
 pub trait Eval {
     fn eval(&self, e: &Expr, completion: bool) -> Expr;
 }
@@ -45,13 +45,13 @@ impl<'m, M: Eval + ?Sized> ModelJustifier<'m, M> {
 
     /// Adds to `out` literals that justify each (Boolean) term's value.
     pub fn compute_predicates<'a>(&mut self, terms: impl IntoIterator<Item = &'a Expr>, out: &mut ExprSet) {
+        // Rewrites emit side predicates into this particular output set.
+        self.visited.clear();
+        self.cache.clear();
         for t in terms {
             let ret = self.rewrite(t, out);
             if ret.is_bool() {
-                let mut v = self.eval(&ret);
-                if !is_literal_true(&v) && !is_literal_false(&v) {
-                    v = self.model.eval(&ret, true);
-                }
+                let v = self.model.eval(&ret, true);
                 if is_literal_true(&v) {
                     out.insert(ret);
                 } else {
@@ -138,12 +138,16 @@ impl<'m, M: Eval + ?Sized> ModelJustifier<'m, M> {
                 let ne = elt.node_eval.clone().unwrap();
                 if is_literal_true(&ne) || is_literal_false(&ne) {
                     if single_case(&ne) {
-                        for i in 0..node.num_args() {
-                            let a = node.arg(i);
-                            let ae = self.eval(&a);
-                            if single_case(&ae) {
-                                elt.args.push((a, Some(ae)));
-                                break;
+                        // Prefer a witness already fixed by the partial
+                        // model. Only complete it if no branch is decided.
+                        for complete in [false, true] {
+                            for i in 0..node.num_args() {
+                                let a = node.arg(i);
+                                let ae = self.model.eval(&a, complete);
+                                if single_case(&ae) {
+                                    elt.args.push((a, Some(ae)));
+                                    return;
+                                }
                             }
                         }
                         return;
@@ -176,7 +180,8 @@ impl<'m, M: Eval + ?Sized> ModelJustifier<'m, M> {
                 self.rewrite(&r, out)
             }
             Op::Ite => self.visit_ite(elt, out),
-            Op::Eq => self.visit_eq(elt, out),
+            Op::Eq | Op::Iff => self.visit_eq(elt, out),
+            Op::Xor => expr_not(&self.visit_eq(elt, out)),
             Op::Distinct => self.visit_distinct(elt, out),
             op @ (Op::And | Op::Or) => {
                 let ne = elt.node_eval.clone().expect("and/or evaluated during pruning");
@@ -185,7 +190,7 @@ impl<'m, M: Eval + ?Sized> ModelJustifier<'m, M> {
                     if single_case(&ne) {
                         match elt.args.first() {
                             Some((a, _)) => self.lookup(a),
-                            None => Expr::bool_val(op != Op::And),
+                            None => e.clone(),
                         }
                     } else {
                         let ret = self.lookup(&elt.args[0].0);
@@ -199,7 +204,6 @@ impl<'m, M: Eval + ?Sized> ModelJustifier<'m, M> {
                     rebuild(e, &self.new_args(e))
                 }
             }
-            Op::Iff | Op::Xor => panic!("justifier: unexpected operator in {e}"),
             _ => rebuild(e, &self.new_args(e)),
         }
     }
@@ -220,62 +224,31 @@ impl<'m, M: Eval + ?Sized> ModelJustifier<'m, M> {
     }
 
     fn visit_eq(&mut self, elt: &StackElt, out: &mut ExprSet) -> Expr {
-        let e = &elt.node;
         let lhs = self.lookup(&elt.args[0].0);
         let rhs = self.lookup(&elt.args[1].0);
-        if !lhs.is_bool() {
+        if !lhs.is_bool() || lhs == rhs {
             return expr_eq(&lhs, &rhs);
         }
-        let le = self.eval(&lhs);
-        let re = self.eval(&rhs);
-        let ee = self.eval(e);
-        let (ret, pred) = if is_literal_true(&ee) {
-            if is_literal_false(&le) || is_literal_false(&re) {
-                (expr_not(&lhs), Some(expr_not(&rhs)))
-            } else {
-                (lhs, Some(rhs))
-            }
-        } else if is_literal_false(&ee) {
-            if is_literal_true(&le) || is_literal_false(&re) {
-                (rhs, Some(lhs))
-            } else if is_literal_false(&le) || is_literal_true(&re) {
-                (lhs, Some(rhs))
-            } else {
-                panic!("justifier: equality sides evaluate to neither true nor false: {e}")
-            }
+        // Fix one operand to its model value. Under that side condition
+        // equality is either the other operand or its negation.
+        let value = self.model.eval(&rhs, true);
+        if is_literal_true(&value) {
+            out.insert(rhs);
+            lhs
+        } else if is_literal_false(&value) {
+            out.insert(expr_not(&rhs));
+            expr_not(&lhs)
         } else {
-            (expr_eq(&lhs, &rhs), None)
-        };
-        if let Some(p) = pred {
-            out.insert(p);
+            expr_eq(&lhs, &rhs)
         }
-        ret
     }
 
     fn visit_distinct(&mut self, elt: &StackElt, out: &mut ExprSet) -> Expr {
         let e = &elt.node;
-        if !e.arg(0).is_bool() || e.num_args() != 2 {
-            return expr_distinct(&self.new_args(e));
-        }
-        let lhs = self.lookup(&elt.args[0].0);
-        let rhs = self.lookup(&elt.args[1].0);
-        let le = self.eval(&lhs);
-        let re = self.eval(&rhs);
-        let ee = self.eval(e);
-        // The returned term evaluates like e; the predicate is true.
-        let (ret, pred) = if is_literal_false(&ee) {
-            // lhs and rhs are equal
-            if is_literal_true(&le) || is_literal_true(&re) {
-                (expr_not(&lhs), rhs)
-            } else {
-                (lhs, expr_not(&rhs))
-            }
-        } else if is_literal_true(&le) || is_literal_false(&re) {
-            (lhs, expr_not(&rhs))
+        if e.num_args() == 2 && e.arg(0).is_bool() {
+            expr_not(&self.visit_eq(elt, out))
         } else {
-            (rhs, expr_not(&lhs))
-        };
-        out.insert(pred);
-        ret
+            expr_distinct(&self.new_args(e))
+        }
     }
 }
