@@ -10,7 +10,7 @@
 //! context creation by building one sample term per operator and asking the
 //! linked library for its kind.
 
-use std::cell::{OnceCell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::ffi::{CStr, CString};
 use std::fmt;
@@ -124,6 +124,7 @@ struct Ctx {
 
 thread_local! {
     static CTX: RefCell<Option<&'static Ctx>> = const { RefCell::new(None) };
+    static NEXT_INTERNAL_SYMBOL: Cell<i32> = const { Cell::new(0) };
 }
 
 unsafe extern "C" fn ignore_errors(_c: Z3_context, _e: ErrorCode) {}
@@ -278,6 +279,17 @@ fn cstr(s: &str) -> CString {
 fn symbol(name: &str) -> Z3_symbol {
     let s = cstr(name);
     unsafe { check(Z3_mk_string_symbol(ctx(), s.as_ptr()), "mk_string_symbol") }
+}
+
+fn internal_symbol() -> Z3_symbol {
+    // SMT-LIB identifiers enter Z3 as string symbols. Integer symbols are
+    // a separate namespace, even when their printed forms match.
+    let id = NEXT_INTERNAL_SYMBOL.with(|next| {
+        let id = next.get();
+        next.set(id + 1);
+        id
+    });
+    unsafe { check(Z3_mk_int_symbol(ctx(), id), "mk_int_symbol") }
 }
 
 fn symbol_string(s: Z3_symbol) -> String {
@@ -486,9 +498,8 @@ impl Expr {
         Expr::constant(name, &Sort::bv(width))
     }
 
-    pub fn fresh_const(prefix: &str, sort: &Sort) -> Expr {
-        let p = cstr(prefix);
-        unsafe { Expr::new(Z3_mk_fresh_const(ctx(), p.as_ptr(), sort.raw), "mk_fresh_const") }
+    pub fn fresh_const(_prefix: &str, sort: &Sort) -> Expr {
+        unsafe { Expr::new(Z3_mk_const(ctx(), internal_symbol(), sort.raw), "mk_const") }
     }
 
     pub fn fresh_bool(prefix: &str) -> Expr {
@@ -916,10 +927,18 @@ impl FuncDecl {
     }
 
     pub fn new_fun(name: &str, domain: &[Sort], range: &Sort) -> FuncDecl {
+        Self::with_symbol(symbol(name), domain, range)
+    }
+
+    pub(crate) fn fresh(domain: &[Sort], range: &Sort) -> FuncDecl {
+        Self::with_symbol(internal_symbol(), domain, range)
+    }
+
+    fn with_symbol(name: Z3_symbol, domain: &[Sort], range: &Sort) -> FuncDecl {
         let d: Vec<Z3_sort> = domain.iter().map(|s| s.raw).collect();
         unsafe {
             FuncDecl::new(
-                Z3_mk_func_decl(ctx(), symbol(name), d.len() as u32, d.as_ptr(), range.raw),
+                Z3_mk_func_decl(ctx(), name, d.len() as u32, d.as_ptr(), range.raw),
                 "mk_func_decl",
             )
         }

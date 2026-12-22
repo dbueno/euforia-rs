@@ -156,8 +156,15 @@ impl<'a> Checker<'a> {
         if self.run_id == 1 {
             let ax = self.axsys;
             self.isolver.add(&ax.ts.init);
-            self.isolver.add(&ax.abstract_background());
-            self.bsolver.add(&ax.abstract_background());
+            let background = ax.abstract_background();
+            self.isolver.add(&background);
+            self.bsolver.add(&background);
+            self.gbc.add(&background);
+            if let Some(b) = &ax.ts.background {
+                self.isolver.add(b);
+                self.bsolver.add(b);
+                self.gbc.add(b);
+            }
             for a in ax.transition_assertions() {
                 self.solver.add(&a);
             }
@@ -263,7 +270,7 @@ impl<'a> Checker<'a> {
                 }
             } else {
                 let mut z = TimedCube { cube: z.cube, frame: s.frame - 1 };
-                if z.frame != 0 && self.is_initial(z.cube()) {
+                if z.frame != 0 && self.check_initial(z.cube()) == CheckResult::Sat {
                     // The preimage intersects I, which can happen because
                     // of inputs. The C++ version gives up ("unknown") here;
                     // instead, treat z as initial, making the path an
@@ -286,7 +293,7 @@ impl<'a> Checker<'a> {
         while z.cube().len() > 1 && i < z.cube().len() {
             let lit = z.cube().get(i).clone();
             let t = TimedCube::new(Rc::new(z.cube().without(&lit)), z.frame);
-            if !self.is_initial(t.cube()) {
+            if self.check_initial(t.cube()) == CheckResult::Unsat {
                 self.stats.num_mus_queries += 1;
                 let r = self.solve_relative(&t, SolveParams::default());
                 if r.frame == FRAME_NULL {
@@ -322,7 +329,7 @@ impl<'a> Checker<'a> {
         r == CheckResult::Unsat
     }
 
-    fn is_initial(&mut self, c: &Cube) -> bool {
+    fn check_initial(&mut self, c: &Cube) -> CheckResult {
         let t0 = std::time::Instant::now();
         self.isolver.push();
         for l in c.lits() {
@@ -330,8 +337,12 @@ impl<'a> Checker<'a> {
         }
         let r = self.isolver.check(&[]);
         self.stats.initial_secs += t0.elapsed().as_secs_f64();
+        if r == CheckResult::Unknown {
+            println!("unknown");
+            crate::fatal!("initial-state query returned unknown: {}", self.isolver.reason_unknown());
+        }
         self.isolver.pop();
-        r == CheckResult::Sat
+        r
     }
 
     fn propagate_blocked_cubes(&mut self) -> bool {
@@ -477,7 +488,7 @@ impl<'a> Checker<'a> {
                 core_cube.push(l.clone(), c.next_of(l).clone());
             }
         }
-        if !self.is_initial(&core_cube) {
+        if self.check_initial(&core_cube) == CheckResult::Unsat {
             return core_cube;
         }
         let mut i = 0;
@@ -486,7 +497,7 @@ impl<'a> Checker<'a> {
             if !in_core(&self.solver, &new_cube, &elt) {
                 let elt_next = new_cube.next_of(&elt).clone();
                 new_cube.swap_remove(i);
-                if !self.is_initial(&new_cube) {
+                if self.check_initial(&new_cube) == CheckResult::Unsat {
                     continue;
                 }
                 new_cube.push(elt, elt_next);
@@ -502,8 +513,13 @@ impl<'a> Checker<'a> {
         let t0 = std::time::Instant::now();
         let r = self.gbc.check(&assumps);
         self.stats.bad_cube_secs += t0.elapsed().as_secs_f64();
-        if r == CheckResult::Unsat {
-            return None;
+        match r {
+            CheckResult::Sat => {}
+            CheckResult::Unsat => return None,
+            CheckResult::Unknown => {
+                println!("unknown");
+                crate::fatal!("bad-state query returned unknown: {}", self.gbc.reason_unknown());
+            }
         }
         let model = self.gbc.model();
         let notp = expr_not(&self.axsys.ts.property);

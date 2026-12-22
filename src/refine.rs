@@ -13,12 +13,12 @@ use crate::abstraction::AbstractXsys;
 use crate::checker::{Checker, Lemma};
 use crate::config::Config;
 use crate::expr::{
-    conjuncts, distribute_not, is_literal_false, is_uconstant, mk_and, EqualityLiteral, EquivalenceClasses,
+    conjuncts, distribute_not, expr_not, is_literal_false, is_uconstant, mk_and, EqualityLiteral, EquivalenceClasses,
     ExprSet, Substitution,
 };
 use crate::justify::ModelJustifier;
 use crate::marco::{Kind, MarcoEnumerator};
-use crate::reach::{step_var, ReachStep, ReachabilityGraph};
+use crate::reach::{ReachStep, ReachabilityGraph};
 use crate::solver::Solver;
 use crate::xsys::VarInfo;
 use crate::z3::{CheckResult, Expr, Fixedpoint, FuncDecl, Model, Op, Params, Sort};
@@ -241,9 +241,14 @@ impl<'a> Refiner<'a> {
     fn refine_with_bmc(&mut self, g: &ReachabilityGraph, chk: &mut Checker) -> Option<Counterexample> {
         self.stats.num_bmc_refinements += 1;
         let mut bmc = Bmc::new(self.axsys, self.cfg, g);
-        let constraints: Vec<Expr> = bmc.steps.iter().flat_map(|s| s.constraints.iter().cloned()).collect();
-        log!(3, "one-shot BMC query with {} constraints", constraints.len());
-        match self.solver.check(&constraints) {
+        let mut result = bmc.check(&mut self.solver);
+        if result == CheckResult::Sat && self.cfg.use_osbmc_slicing {
+            // Certify the path with the full transition relation before using
+            // its model as the witness. An unsat replay also gives a core.
+            bmc.add_full_transitions();
+            result = bmc.check(&mut self.solver);
+        }
+        match result {
             CheckResult::Sat => {
                 log!(1, "refinement found counterexample");
                 let model = self.solver.model();
@@ -369,24 +374,46 @@ struct Bmc<'a> {
 }
 
 impl<'a> Bmc<'a> {
+    fn check(&self, solver: &mut Solver) -> CheckResult {
+        let constraints: Vec<Expr> = self.steps.iter().flat_map(|s| s.constraints.iter().cloned()).collect();
+        log!(3, "one-shot BMC query with {} constraints", constraints.len());
+        solver.check(&constraints)
+    }
+
+    fn add_full_transitions(&mut self) {
+        for step in self.steps.iter_mut().filter(|step| step.next_vars.is_some()) {
+            step.constraints.extend(conjuncts(&step.subst.apply(&self.axsys.cts.trans)));
+        }
+    }
+
     /// Builds the concrete BMC query that follows the abstract
     /// counterexample: I, the concretized states, and T at every step,
     /// with variables renamed per step.
     fn new(axsys: &'a AbstractXsys, cfg: &Config, g: &ReachabilityGraph) -> Bmc<'a> {
         let cts = &axsys.cts;
-        let mut steps = Vec::new();
+        let mut steps: Vec<BmcStep> = Vec::new();
         for (idx, rs) in g.steps().iter().enumerate() {
             let i = idx + 1;
             let mut cur = Substitution::new();
-            for v in cts.vars() {
-                cur.add(&v.current, &step_var(i - 1, &v.current));
+            if let Some(previous) = steps.last() {
+                let vars = previous.next_vars.as_ref().expect("previous BMC step has a successor");
+                for (v, step_var) in cts.vars().zip(vars) {
+                    cur.add(&v.current, step_var);
+                }
+            } else {
+                for v in cts.vars() {
+                    cur.add(&v.current, &Expr::fresh_const("bmc_state", &v.current.sort()));
+                }
             }
             let current_vars: Vec<Expr> = cur.dst().to_vec();
             let mut constraints = ExprSet::new();
             if i == 1 {
                 for c in conjuncts(&cts.init) {
-                    constraints.insert(cur.apply(&axsys.concretize(&c)));
+                    constraints.insert(cur.apply(&c));
                 }
+            }
+            if let Some(background) = &cts.background {
+                constraints.insert(cur.apply(background));
             }
             for l in rs.state().lits() {
                 constraints.insert(cur.apply(&axsys.concretize(l)));
@@ -395,11 +422,11 @@ impl<'a> Bmc<'a> {
             if rs.has_transition() {
                 let mut inp = Substitution::new();
                 for x in cts.inputs() {
-                    inp.add(x, &step_var(i, x));
+                    inp.add(x, &Expr::fresh_const("bmc_input", &x.sort()));
                 }
                 let mut next = Substitution::new();
                 for v in cts.vars() {
-                    next.add(&v.next, &step_var(i, &v.current));
+                    next.add(&v.next, &Expr::fresh_const("bmc_state", &v.current.sort()));
                 }
                 step.input_vars = Some(inp.dst().to_vec());
                 step.next_vars = Some(next.dst().to_vec());
@@ -412,20 +439,22 @@ impl<'a> Bmc<'a> {
                     for c in conjuncts(&step.subst.apply(&mk_and(&conc))) {
                         step.constraints.insert(c);
                     }
-                } else {
-                    for c in conjuncts(&step.subst.apply(&cts.trans)) {
-                        step.constraints.insert(c);
-                    }
                 }
                 let ins: Vec<Expr> = rs.input().iter().map(|l| axsys.concretize(l)).collect();
                 for c in conjuncts(&step.subst.apply(&mk_and(&ins))) {
                     step.constraints.insert(c);
                 }
+            } else {
+                step.constraints.insert(cur.apply(&expr_not(&cts.property)));
             }
             log!(4, "bmcstep {} constraints size: {}", idx, step.constraints.len());
             steps.push(step);
         }
-        Bmc { axsys, steps }
+        let mut bmc = Bmc { axsys, steps };
+        if !cfg.use_osbmc_slicing {
+            bmc.add_full_transitions();
+        }
+        bmc
     }
 
     /// From an unsat core of the BMC query, computes interpolants with
@@ -629,6 +658,23 @@ fn scrub_bit2bool(e: &Expr) -> Expr {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bmc_requires_a_violation_even_with_an_empty_final_cube() {
+        let cts = crate::parse(
+            "(declare-fun x () Bool)
+             (define-fun .x () Bool (! x :next xn))
+             (define-fun .i () Bool (! x :init true))
+             (define-fun .t () Bool (! true :trans true))
+             (define-fun .p () Bool (! x :invar-property 0))",
+        ).unwrap();
+        let cfg = Config::default();
+        let axsys = AbstractXsys::new(cts, &cfg);
+        let mut graph = ReachabilityGraph::new();
+        graph.set_init(crate::cube::TimedCube::new(Rc::new(crate::cube::Cube::new()), 0));
+        let bmc = Bmc::new(&axsys, &cfg, &graph);
+        assert_eq!(bmc.check(&mut make_solver(&axsys)), CheckResult::Unsat);
+    }
 
     #[test]
     fn shrink_core_finds_minimal_subset() {

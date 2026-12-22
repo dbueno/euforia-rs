@@ -814,8 +814,8 @@ pub fn parse_vmt(src: &str) -> Result<Vmt> {
     let cmds = parse_commands(src)?;
     let mut b = Builder::new();
     b.run(&cmds)?;
-    let mut init = None;
-    let mut trans = None;
+    let mut init = Vec::new();
+    let mut trans = Vec::new();
     let mut property = None;
     let mut background = None;
     let mut background_args: Vec<Option<Expr>> = Vec::new();
@@ -823,8 +823,13 @@ pub fn parse_vmt(src: &str) -> Result<Vmt> {
     let mut seen_next: HashMap<Expr, ()> = HashMap::new();
     for a in &b.annotations {
         match a.key.as_str() {
-            "init" => init = Some(a.term.clone()),
-            "trans" => trans = Some(a.term.clone()),
+            "init" | "trans" => {
+                if !a.term.is_bool() {
+                    return err(format!(":{} annotation requires a Boolean term", a.key));
+                }
+                let terms = if a.key == "init" { &mut init } else { &mut trans };
+                terms.push(a.term.clone());
+            }
             "invar-property" => {
                 let idx: i64 = a
                     .value
@@ -862,8 +867,14 @@ pub fn parse_vmt(src: &str) -> Result<Vmt> {
             _ => {}
         }
     }
-    let init = init.ok_or_else(|| ParseError(":init not found".into()))?;
-    let trans = trans.ok_or_else(|| ParseError(":trans not found".into()))?;
+    if init.is_empty() {
+        return err(":init not found");
+    }
+    if trans.is_empty() {
+        return err(":trans not found");
+    }
+    let init = crate::expr::mk_and(&init);
+    let trans = crate::expr::mk_and(&trans);
     let property = property.ok_or_else(|| ParseError(":invar-property not found".into()))?;
     let background = match background {
         None => None,

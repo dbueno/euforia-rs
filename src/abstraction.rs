@@ -135,6 +135,8 @@ pub struct AbstractionManager {
     reverse_subst: HashMap<Expr, Expr>,
     /// abstract declaration -> concretization
     decls: HashMap<FuncDecl, Conc>,
+    /// concrete uninterpreted function -> abstract declaration
+    user_decls: HashMap<FuncDecl, FuncDecl>,
     /// all abstract constants (`$K...`) seen so far
     constants: ExprSet,
     abs_cache: Rewriter,
@@ -149,6 +151,7 @@ impl AbstractionManager {
             subst: HashMap::new(),
             reverse_subst: HashMap::new(),
             decls: HashMap::new(),
+            user_decls: HashMap::new(),
             constants: ExprSet::new(),
             abs_cache: Rewriter::new(),
             norm_cache: Rewriter::new(),
@@ -271,7 +274,17 @@ impl AbstractionManager {
                     }
                     ret
                 } else {
-                    self.uf(&e.name(), e, Conc::Decl(e.decl()), a)
+                    let concrete = e.decl();
+                    let abstract_decl = if let Some(d) = self.user_decls.get(&concrete) {
+                        d.clone()
+                    } else {
+                        let domain: Vec<_> = a.iter().map(Expr::sort).collect();
+                        let d = FuncDecl::fresh(&domain, &self.abstract_sort(&e.sort()));
+                        self.user_decls.insert(concrete.clone(), d.clone());
+                        self.decls.insert(d.clone(), Conc::Decl(concrete));
+                        d
+                    };
+                    abstract_decl.apply(a)
                 }
             }
             Op::Distinct => expr_distinct(a).simplify(),
@@ -411,7 +424,7 @@ impl AbstractXsys {
             let cur = absman.abstract_expr(&v.current);
             let next = absman.abstract_expr(&v.next);
             ts.delete_var(&v.name);
-            ts.add_var(StateVar { name: cur.name(), current: cur, next });
+            ts.add_var(StateVar { name: v.name, current: cur, next });
         }
         let old_inputs: Vec<Expr> = ts.inputs().cloned().collect();
         for i in old_inputs {
@@ -419,9 +432,9 @@ impl AbstractXsys {
                 continue;
             }
             let z = absman.abstract_expr(&i);
-            ts.delete_input(&i.name());
-            ts.add_input(&z);
+            ts.replace_input(&i, z);
         }
+        assert_eq!(ts.num_vars(), cts.num_vars());
         ts.init = absman.abstract_expr(&cts.init);
         ts.property = absman.abstract_expr(&cts.property);
         ts.trans = absman.abstract_expr(&cts.trans);
@@ -559,6 +572,7 @@ impl AbstractXsys {
         let mut v = Vec::new();
         if let Some(b) = &self.ts.background {
             v.push(b.clone());
+            v.push(self.prime(b));
         }
         v.push(self.abstract_background());
         // one-hot constraints are empty for VMT; the C++ adds the distinct

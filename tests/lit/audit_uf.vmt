@@ -1,0 +1,8 @@
+; CHECK: ^false\(unreach-call\)$
+(declare-fun BADD ((_ BitVec 2) (_ BitVec 2)) (_ BitVec 2))
+(declare-fun x () (_ BitVec 2))
+(declare-fun x.n () (_ BitVec 2))
+(define-fun .x () (_ BitVec 2) (! x :next x.n))
+(define-fun .i () Bool (! true :init true))
+(define-fun .t () Bool (! (= x.n x) :trans true))
+(define-fun .p () Bool (! (= (BADD x x) (bvadd x x)) :invar-property 0))

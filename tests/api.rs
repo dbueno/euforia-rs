@@ -70,6 +70,19 @@ fn store_round_trips_with_array_theory_enabled() {
     assert_eq!(manager.concretize(&abstract_store), store);
 }
 
+#[test]
+fn abstraction_primes_every_state_variable_with_caret_names() {
+    let cts = euforia::parse(include_str!("lit/audit_caret.vmt")).unwrap();
+    let axsys = euforia::abstraction::AbstractXsys::new(cts, &Config::default());
+    assert_eq!(axsys.ts.num_vars(), 2);
+    for v in axsys.cts.vars() {
+        let current = axsys.abstract_expr(&v.current);
+        let next = axsys.abstract_expr(&v.next);
+        assert_eq!(axsys.prime(&current), next);
+        assert_eq!(axsys.unprime(&next), current);
+    }
+}
+
 fn bool_system() -> (TransitionSystem, Vec<StateVar>) {
     let mut ts = TransitionSystem::new(Expr::bool_val(true), Expr::bool_val(true), Expr::bool_val(true), None);
     let mut vars = Vec::new();

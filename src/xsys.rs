@@ -70,7 +70,9 @@ impl TransitionSystem {
 
     pub fn add_var(&mut self, v: StateVar) {
         assert!(
-            !self.expr2var.contains_key(&v.current) && !self.expr2var.contains_key(&v.next),
+            !self.vars.contains_key(&v.name)
+                && !self.expr2var.contains_key(&v.current)
+                && !self.expr2var.contains_key(&v.next),
             "duplicate state var: {}",
             v.name
         );
@@ -98,6 +100,14 @@ impl TransitionSystem {
         if let Some(e) = self.inputs.remove(name) {
             self.input_set.remove(&e);
         }
+    }
+
+    pub(crate) fn replace_input(&mut self, old: &Expr, new: Expr) {
+        let slot = self.inputs.get_mut(&old.name()).expect("input to replace");
+        assert_eq!(slot, old);
+        self.input_set.remove(old);
+        self.input_set.insert(new.clone());
+        *slot = new;
     }
 
     pub fn find_var(&self, e: &Expr) -> Option<&StateVar> {

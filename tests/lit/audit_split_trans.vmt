@@ -1,0 +1,11 @@
+; CHECK: ^true\(unreach-call\)$
+(declare-fun x () Bool)
+(declare-fun x.n () Bool)
+(define-fun .x () Bool (! x :next x.n))
+(declare-fun y () Bool)
+(declare-fun y.n () Bool)
+(define-fun .y () Bool (! y :next y.n))
+(define-fun .i () Bool (! (and x y) :init true))
+(define-fun .t () Bool (! (= x.n x) :trans true))
+(define-fun .other () Bool (! (= y.n y) :trans true))
+(define-fun .p () Bool (! x :invar-property 0))

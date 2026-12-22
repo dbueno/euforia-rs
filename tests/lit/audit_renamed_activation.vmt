@@ -1,0 +1,7 @@
+; CHECK: ^false\(unreach-call\)$
+(declare-fun flag () Bool)
+(declare-fun flag.n () Bool)
+(define-fun .flag () Bool (! flag :next flag.n))
+(define-fun .i () Bool (! (not flag) :init true))
+(define-fun .t () Bool (! flag.n :trans true))
+(define-fun .p () Bool (! (not flag) :invar-property 0))

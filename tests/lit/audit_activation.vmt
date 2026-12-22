@@ -1,0 +1,7 @@
+; CHECK: ^false\(unreach-call\)$
+(declare-fun bool_activate_F0!2 () Bool)
+(declare-fun bool_activate_F0!2.n () Bool)
+(define-fun .bool_activate_F0!2 () Bool (! bool_activate_F0!2 :next bool_activate_F0!2.n))
+(define-fun .i () Bool (! (not bool_activate_F0!2) :init true))
+(define-fun .t () Bool (! bool_activate_F0!2.n :trans true))
+(define-fun .p () Bool (! (not bool_activate_F0!2) :invar-property 0))

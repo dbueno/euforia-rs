@@ -1,0 +1,10 @@
+; CHECK: ^true\(unreach-call\)$
+; Both endpoints must agree with the same interpretation of f(true).
+(declare-fun x () Bool)
+(declare-fun xp () Bool)
+(declare-fun f (Bool) Bool)
+(define-fun .x () Bool (! x :next xp))
+(define-fun .i () Bool (! x :init true))
+(define-fun .t () Bool (! (not xp) :trans true))
+(define-fun .p () Bool (! x :invar-property 0))
+(define-fun .b () Bool (! (= x (f true)) :background true))
