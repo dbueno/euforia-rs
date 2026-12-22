@@ -168,3 +168,26 @@ fn uninterpreted_partition() {
     let f = up.as_formula();
     assert_eq!(f.len(), 2);
 }
+
+#[test]
+fn nested_tracking_restores_guards_and_core_reasons() {
+    let mut s = Solver::new();
+    let a = Expr::bool_const("a");
+    let f = Expr::and_raw(&[a.clone(), Expr::bool_const("b")]);
+    let outer = s.track(&f, "outer");
+    s.push();
+    let inner = s.track(&f, "inner");
+    s.push();
+    let g = a.not_raw();
+    s.track(&g, "temporary");
+    s.track(&f, "temporary");
+    s.pop();
+    assert_eq!(s.tracking_bool(&f), Some(&inner));
+    assert!(s.tracking_bool(&g).is_none());
+    s.pop();
+    assert_eq!(s.tracking_bool(&f), Some(&outer));
+    s.add(&g);
+    assert_eq!(s.check(&[outer]), CheckResult::Unsat);
+    assert_eq!(s.unsat_core_reasons(), vec![f]);
+    assert_eq!(s.check(&[inner]), CheckResult::Sat);
+}

@@ -5,18 +5,24 @@ use std::collections::HashMap;
 use crate::expr::fresh_bool;
 use crate::z3::{CheckResult, Expr, Model, Params, RawSolver, Tactic};
 
-pub struct Solver {
-    raw: RawSolver,
+#[derive(Default, Clone)]
+struct Tracking {
     /// tracking Boolean -> tracked formula
     tracked: HashMap<Expr, Expr>,
     /// tracked formula -> tracking Boolean
     tracking_bools: HashMap<Expr, Expr>,
+}
+
+pub struct Solver {
+    raw: RawSolver,
+    tracking: Tracking,
+    scopes: Vec<Tracking>,
     pub num_solve_calls: u64,
 }
 
 impl Solver {
     fn wrap(raw: RawSolver) -> Solver {
-        Solver { raw, tracked: HashMap::new(), tracking_bools: HashMap::new(), num_solve_calls: 0 }
+        Solver { raw, tracking: Tracking::default(), scopes: Vec::new(), num_solve_calls: 0 }
     }
 
     pub fn for_logic(logic: &str) -> Solver {
@@ -58,9 +64,11 @@ impl Solver {
 
     pub fn push(&mut self) {
         self.raw.push();
+        self.scopes.push(self.tracking.clone());
     }
 
     pub fn pop(&mut self) {
+        self.tracking = self.scopes.pop().expect("solver scope underflow");
         self.raw.pop();
     }
 
@@ -85,7 +93,7 @@ impl Solver {
     pub fn unsat_core_reasons(&self) -> Vec<Expr> {
         self.unsat_core()
             .into_iter()
-            .map(|b| self.tracked.get(&b).cloned().unwrap_or(b))
+            .map(|b| self.tracking.tracked.get(&b).cloned().unwrap_or(b))
             .collect()
     }
 
@@ -109,18 +117,18 @@ impl Solver {
         }
         let b = fresh_bool(prefix);
         self.add(&b.implies(e));
-        self.tracked.insert(b.clone(), e.clone());
-        self.tracking_bools.insert(e.clone(), b.clone());
+        self.tracking.tracked.insert(b.clone(), e.clone());
+        self.tracking.tracking_bools.insert(e.clone(), b.clone());
         b
     }
 
     pub fn tracking_bool(&self, e: &Expr) -> Option<&Expr> {
-        self.tracking_bools.get(e)
+        self.tracking.tracking_bools.get(e)
     }
 
     pub fn clear_tracked(&mut self) {
-        self.tracked.clear();
-        self.tracking_bools.clear();
+        self.tracking.tracked.clear();
+        self.tracking.tracking_bools.clear();
     }
 }
 
