@@ -1218,7 +1218,24 @@ impl RawSolver {
     }
 
     pub fn add(&self, e: &Expr) {
-        unsafe { Z3_solver_assert(ctx(), self.raw, e.ast) }
+        self.try_add(e).expect("invalid solver assertion");
+    }
+
+    pub fn try_add(&self, e: &Expr) -> Result<(), String> {
+        if !e.is_bool() {
+            return Err(format!("expected a Boolean assertion, got {e}"));
+        }
+        let c = ctx();
+        unsafe {
+            Z3_solver_assert(c, self.raw, e.ast);
+            let code = Z3_get_error_code(c);
+            if code != ErrorCode::Ok {
+                let msg = CStr::from_ptr(Z3_get_error_msg(c, code)).to_string_lossy().into_owned();
+                Z3_set_error(c, ErrorCode::Ok);
+                return Err(msg);
+            }
+        }
+        Ok(())
     }
 
     pub fn check(&self, assumptions: &[Expr]) -> CheckResult {

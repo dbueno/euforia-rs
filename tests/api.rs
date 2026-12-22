@@ -191,3 +191,17 @@ fn nested_tracking_restores_guards_and_core_reasons() {
     assert_eq!(s.unsat_core_reasons(), vec![f]);
     assert_eq!(s.check(&[inner]), CheckResult::Sat);
 }
+
+#[test]
+fn rejected_assertions_are_reported_immediately() {
+    let mut s = Solver::new();
+    assert!(s.try_add(&Expr::bv_val_u64(1, 2)).unwrap_err().contains("Boolean"));
+    s.try_add(&Expr::bool_val(false)).unwrap();
+    assert_eq!(s.check(&[]), CheckResult::Unsat);
+}
+
+#[test]
+#[should_panic(expected = "invalid solver assertion")]
+fn add_cannot_silently_drop_a_numeral() {
+    Solver::new().add(&Expr::bv_val_u64(1, 2));
+}

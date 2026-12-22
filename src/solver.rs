@@ -76,6 +76,10 @@ impl Solver {
         self.raw.add(e);
     }
 
+    pub fn try_add(&mut self, e: &Expr) -> Result<(), String> {
+        self.raw.try_add(e)
+    }
+
     pub fn check(&mut self, assumptions: &[Expr]) -> CheckResult {
         self.num_solve_calls += 1;
         self.raw.check(assumptions)
