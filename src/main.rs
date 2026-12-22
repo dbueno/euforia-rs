@@ -166,7 +166,13 @@ fn run(args: Args) -> i32 {
         return 0;
     }
     let start = std::time::Instant::now();
-    let outcome = euforia::check(cts.clone(), &args.cfg);
+    let outcome = match euforia::try_check(cts.clone(), &args.cfg) {
+        Ok(outcome) => outcome,
+        Err(e) => {
+            eprintln!("euforia: {e}");
+            return euforia::FATAL_EXIT_CODE;
+        }
+    };
     log!(1, "refinements: {}, lemmas: {}", outcome.num_refinements, outcome.num_lemmas);
     log!(1, "total_time: {:.6}", start.elapsed().as_secs_f64());
     match outcome.verdict {

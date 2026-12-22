@@ -195,7 +195,9 @@ impl<'a> Refiner<'a> {
 
     /// Learns lemmas from an unsatisfiable set of concrete constraints.
     fn refine_with_core(&mut self, core: &ExprSet, chk: &mut Checker) {
-        assert!(!core.is_empty());
+        if core.is_empty() {
+            crate::fatal!("empty refinement core after background consistency check");
+        }
         let mus = self.generalized_mus(core);
         let abs: Vec<Expr> = mus
             .iter()

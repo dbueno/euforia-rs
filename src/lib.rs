@@ -72,6 +72,24 @@ pub fn check(cts: TransitionSystem, cfg: &Config) -> Outcome {
 pub fn try_check(mut cts: TransitionSystem, cfg: &Config) -> Result<Outcome, String> {
     cts.validate_state_predicate(&cts.property)?;
     cts.prepare();
+    // Refinement uses B as a permanent assertion. If B alone is
+    // inconsistent, there are no states and no assumption core to shrink.
+    if let Some(background) = &cts.background {
+        let mut solver = Solver::refinement();
+        solver.try_add(background)?;
+        match solver.check(&[]) {
+            CheckResult::Unsat => {
+                log!(1, "inconsistent background: no permitted states");
+                return Ok(Outcome {
+                    verdict: Verdict::Safe { invariant: Vec::new() },
+                    num_refinements: 0,
+                    num_lemmas: 0,
+                });
+            }
+            CheckResult::Unknown => return Err(format!("background consistency unknown: {}", solver.reason_unknown())),
+            CheckResult::Sat => {}
+        }
+    }
     Ok(check_prepared(cts, cfg))
 }
 

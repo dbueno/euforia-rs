@@ -421,3 +421,24 @@ fn invariant_constraints_cover_initial_and_successor_states() {
     let src = format!("{STUTTER} (define-fun .c () Bool (! xn :invar true))");
     assert!(euforia::parse(&src).is_err());
 }
+
+#[test]
+fn inconsistent_background_is_vacuously_safe_without_refinement() {
+    let bv = "(declare-fun x () (_ BitVec 2)) (declare-fun xn () (_ BitVec 2))
+        (define-fun .x () (_ BitVec 2) (! x :next xn))
+        (define-fun .b () Bool (! (and (bvult x #b10) (bvugt x #b01)) :background true))
+        (define-fun .i () Bool (! true :init true))
+        (define-fun .t () Bool (! (= xn x) :trans true))
+        (define-fun .p () Bool (! (= x #b00) :invar-property 0))";
+    let boolean = format!("{STUTTER} (declare-fun y () Bool)
+        (define-fun .b () Bool (! (and (or x y) (or x (not y)) (not x)) :background true))");
+    let combined = format!("{STUTTER} (define-fun .b () Bool (! (not x) :background true))
+        (define-fun .c () Bool (! x :invar true))");
+    for src in [bv, &boolean, &combined] {
+        let ts = euforia::parse(src).unwrap();
+        let out = euforia::try_check(ts.clone(), &Config::default()).unwrap();
+        assert_eq!(out.num_refinements, 0);
+        let Verdict::Safe { invariant } = out.verdict else { panic!("expected empty state space") };
+        euforia::verify_invariant(&ts, &invariant).unwrap();
+    }
+}
