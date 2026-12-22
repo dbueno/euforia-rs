@@ -294,3 +294,18 @@ fn preimage_folding_requires_distinct_registered_numerals() {
         assert_eq!(Solver::new().check(&[ax.abstract_background(), lit.xor(&simplified)]), CheckResult::Unsat);
     }
 }
+
+#[test]
+fn rust_rotations_reach_the_expected_successor() {
+    let x = Expr::bv_const("x", 3);
+    let next = Expr::bv_const("xn", 3);
+    let p = x.eq_raw(&Expr::bv_val_u64(1, 3));
+    for rotation in [x.rotate_left(1), x.rotate_right(5), x.ext_rotate_left(&Expr::bv_val_u64(1, 3))] {
+        let mut ts = TransitionSystem::new(p.clone(), next.eq_raw(&rotation), p.clone(), None);
+        ts.add_var(StateVar { name: "x".into(), current: x.clone(), next: next.clone() });
+        ts.prepare();
+        let Verdict::Unsafe(cx) = euforia::check(ts, &Config::default()).verdict else { panic!("expected violation") };
+        assert_eq!(cx.length, 2);
+        assert_eq!(cx.model.eval(&cx.vars[1].2, true), Expr::bv_val_u64(2, 3));
+    }
+}

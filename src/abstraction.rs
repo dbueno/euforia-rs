@@ -109,6 +109,12 @@ pub fn normalize_relations(e: &Expr, rw: &mut Rewriter) -> Expr {
         Op::Sleq => a[0].bvsgt(&a[1]).not_raw(),
         Op::Uleq => a[0].bvugt(&a[1]).not_raw(),
         Op::Not => expr_not(&a[0]),
+        Op::RotateLeft | Op::RotateRight => {
+            let width = a[0].sort().bv_size();
+            let count = n.decl().int_param(0) as u32 % width;
+            let left = if n.op() == Op::RotateLeft { count } else { width - count };
+            crate::expr::rotate_left(&a[0], left)
+        }
         Op::Band | Op::Bor | Op::Bxor | Op::Concat | Op::Badd | Op::Bmul if a.len() > 2 => {
             let mut r = a[a.len() - 1].clone();
             for x in a[..a.len() - 1].iter().rev() {
@@ -308,6 +314,8 @@ impl AbstractionManager {
             Op::Bnot => self.uf("BNOT", e, Conc::Unary(Op::Bnot), a),
             Op::Bshl => self.uf("BSHL", e, Conc::Decl(e.decl()), a),
             Op::Blshr => self.uf("BLSHR", e, Conc::Decl(e.decl()), a),
+            Op::ExtRotateLeft => self.uf("EXT_ROTATE_LEFT", e, Conc::Decl(e.decl()), a),
+            Op::ExtRotateRight => self.uf("EXT_ROTATE_RIGHT", e, Conc::Decl(e.decl()), a),
             Op::Bashr => self.uf("BASHR", e, Conc::Decl(e.decl()), a),
             Op::Bnum => self.numeral(e),
             Op::Extract => self.uf_int_params("EXTRACT", e, Conc::Extract, a),

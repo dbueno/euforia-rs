@@ -525,11 +525,11 @@ impl Builder {
                 }
                 Ok(r)
             }
-            ("rotate_left", [n]) => Ok(rotate_left(&one(args)?, *n)),
+            ("rotate_left", [n]) => Ok(crate::expr::rotate_left(&one(args)?, *n)),
             ("rotate_right", [n]) => {
                 let a = one(args)?;
                 let w = a.sort().bv_size();
-                Ok(rotate_left(&a, (w - (*n % w)) % w))
+                Ok(crate::expr::rotate_left(&a, (w - (*n % w)) % w))
             }
             _ => err(format!("unsupported indexed operator in {s}")),
         }
@@ -744,15 +744,6 @@ fn commute(a: &Expr, b: &Expr, f: fn(&Expr, &Expr) -> Expr) -> Expr {
     } else {
         f(a, b)
     }
-}
-
-fn rotate_left(a: &Expr, n: u32) -> Expr {
-    let w = a.sort().bv_size();
-    let n = n % w;
-    if n == 0 {
-        return a.clone();
-    }
-    a.extract(w - n - 1, 0).concat(&a.extract(w - 1, w - n))
 }
 
 fn parse_u32(s: &Sexp) -> Result<u32> {

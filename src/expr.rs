@@ -116,6 +116,15 @@ pub fn is_literal(l: &Expr) -> bool {
     true
 }
 
+pub(crate) fn rotate_left(a: &Expr, n: u32) -> Expr {
+    let w = a.sort().bv_size();
+    let n = n % w;
+    if n == 0 {
+        return a.clone();
+    }
+    a.extract(w - n - 1, 0).concat(&a.extract(w - 1, w - n))
+}
+
 /// A string uniquely identifying a sort, e.g. `bv8` or `Array-bv8-bv8`.
 pub fn sort_name(s: &Sort) -> String {
     let mut out = s.name();
