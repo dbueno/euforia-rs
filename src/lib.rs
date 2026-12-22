@@ -93,6 +93,11 @@ pub fn check(cts: TransitionSystem, cfg: &Config) -> Outcome {
 /// transitions between states satisfying the background assertion.
 /// Returns a description of the first failed check.
 pub fn verify_invariant(cts: &TransitionSystem, invariant: &[Expr]) -> Result<(), String> {
+    cts.require_prepared()?;
+    cts.validate_state_predicate(&cts.property)?;
+    for clause in invariant {
+        cts.validate_state_predicate(clause)?;
+    }
     let mut inv_parts = invariant.to_vec();
     inv_parts.push(cts.property.clone());
     let inv = mk_and(&inv_parts);

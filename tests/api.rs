@@ -205,3 +205,36 @@ fn rejected_assertions_are_reported_immediately() {
 fn add_cannot_silently_drop_a_numeral() {
     Solver::new().add(&Expr::bv_val_u64(1, 2));
 }
+
+#[test]
+fn invariant_must_be_a_state_predicate() {
+    let (mut ts, v) = bool_system();
+    let (a, b) = (&v[0], &v[1]);
+    ts.init = Expr::and_raw(&[a.current.not_raw(), b.current.not_raw()]);
+    ts.trans = Expr::and_raw(&[a.next.clone(), b.next.eq_raw(&a.current)]);
+    ts.property = b.current.not_raw();
+    let i = Expr::bool_const("i");
+    ts.add_input(&i);
+    assert!(euforia::verify_invariant(&ts, &[]).unwrap_err().contains("consecution"));
+    for bad in [a.current.implies(&b.next.not_raw()), i, Expr::bool_const("unknown"), Expr::bv_val_u64(1, 2)] {
+        assert!(euforia::verify_invariant(&ts, &[bad]).unwrap_err().contains("state predicate"));
+    }
+    ts.property = b.next.clone();
+    assert!(euforia::verify_invariant(&ts, &[]).is_err());
+}
+
+#[test]
+fn verification_refuses_stale_substitutions() {
+    let (mut ts, v) = bool_system();
+    ts.delete_var("a");
+    ts.prepare();
+    ts.add_var(v[0].clone());
+    ts.init = v[0].current.not_raw();
+    ts.property = ts.init.clone();
+    ts.trans = v[0].next.clone();
+    assert!(euforia::verify_invariant(&ts, &[]).unwrap_err().contains("prepare"));
+    ts.prepare();
+    assert!(euforia::verify_invariant(&ts, &[]).unwrap_err().contains("consecution"));
+    ts.delete_var("b");
+    assert!(euforia::verify_invariant(&ts, &[]).unwrap_err().contains("prepare"));
+}

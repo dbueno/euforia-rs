@@ -142,6 +142,25 @@ impl TransitionSystem {
         self.inputs.len()
     }
 
+    pub(crate) fn require_prepared(&self) -> Result<(), String> {
+        if self.vars_changed {
+            return Err("state variables changed, call prepare() before priming".into());
+        }
+        Ok(())
+    }
+
+    pub(crate) fn validate_state_predicate(&self, e: &Expr) -> Result<(), String> {
+        if !e.is_bool() {
+            return Err(format!("expected a Boolean state predicate, got {e}"));
+        }
+        for term in po_iter(e) {
+            if term.is_quantifier() || (term.is_const() && !self.is_current(&term)) {
+                return Err(format!("expected a state predicate, found non-state term {term}"));
+            }
+        }
+        Ok(())
+    }
+
     /// Recomputes the priming substitutions after variables changed.
     pub fn prepare(&mut self) {
         if self.vars_changed {
@@ -157,13 +176,13 @@ impl TransitionSystem {
 
     /// Replaces every current-state variable with its next-state version.
     pub fn prime(&self, e: &Expr) -> Expr {
-        debug_assert!(!self.vars_changed);
+        self.require_prepared().expect("stale state substitution");
         self.prime.apply(e)
     }
 
     /// Replaces every next-state variable with its current-state version.
     pub fn unprime(&self, e: &Expr) -> Expr {
-        debug_assert!(!self.vars_changed);
+        self.require_prepared().expect("stale state substitution");
         self.unprime.apply(e)
     }
 
