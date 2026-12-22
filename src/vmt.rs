@@ -805,6 +805,7 @@ pub fn parse_vmt(src: &str) -> Result<Vmt> {
     let cmds = parse_commands(src)?;
     let mut b = Builder::new();
     b.run(&cmds)?;
+    let mut constraints = Vec::new();
     let mut init = Vec::new();
     let mut trans = Vec::new();
     let mut property = None;
@@ -821,6 +822,7 @@ pub fn parse_vmt(src: &str) -> Result<Vmt> {
                 let terms = if a.key == "init" { &mut init } else { &mut trans };
                 terms.push(a.term.clone());
             }
+            "invar" => constraints.push(a.term.clone()),
             "invar-property" => {
                 let idx: i64 = a
                     .value
@@ -903,6 +905,17 @@ pub fn parse_vmt(src: &str) -> Result<Vmt> {
             return err(format!("quantified formulas are unsupported in {annotation}"));
         }
     }
+    let current: std::collections::HashSet<_> = state_vars.iter().map(|(x, _)| x).collect();
+    let validate = |name: &str, e: &Expr| {
+        crate::xsys::validate_state_predicate(e, |x| current.contains(x))
+            .map_err(|msg| ParseError(format!("{name}: {msg}")))
+    };
+    validate(":invar-property", &property)?;
+    for constraint in &constraints {
+        validate(":invar", constraint)?;
+    }
+    constraints.extend(background);
+    let background = (!constraints.is_empty()).then(|| mk_and(&constraints));
     Ok(Vmt { state_vars, init, trans, property, background })
 }
 

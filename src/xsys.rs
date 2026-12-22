@@ -7,6 +7,18 @@ use crate::expr::{is_term0, is_uconstant, is_value, po_iter, ExprSet, Substituti
 use crate::vmt::Vmt;
 use crate::z3::Expr;
 
+pub(crate) fn validate_state_predicate(e: &Expr, is_current: impl Fn(&Expr) -> bool) -> Result<(), String> {
+    if !e.is_bool() {
+        return Err(format!("expected a Boolean state predicate, got {e}"));
+    }
+    for term in po_iter(e) {
+        if term.is_quantifier() || term.var_index().is_some() || (term.is_const() && !is_current(&term)) {
+            return Err(format!("expected a state predicate, found non-state term {term}"));
+        }
+    }
+    Ok(())
+}
+
 #[derive(Clone, Debug)]
 pub struct StateVar {
     pub name: String,
@@ -150,15 +162,7 @@ impl TransitionSystem {
     }
 
     pub(crate) fn validate_state_predicate(&self, e: &Expr) -> Result<(), String> {
-        if !e.is_bool() {
-            return Err(format!("expected a Boolean state predicate, got {e}"));
-        }
-        for term in po_iter(e) {
-            if term.is_quantifier() || (term.is_const() && !self.is_current(&term)) {
-                return Err(format!("expected a state predicate, found non-state term {term}"));
-            }
-        }
-        Ok(())
+        validate_state_predicate(e, |term| self.is_current(term))
     }
 
     /// Recomputes the priming substitutions after variables changed.

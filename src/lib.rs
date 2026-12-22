@@ -65,6 +65,17 @@ pub fn parse(src: &str) -> Result<TransitionSystem, vmt::ParseError> {
 
 /// Model checks the property of `cts`.
 pub fn check(cts: TransitionSystem, cfg: &Config) -> Outcome {
+    try_check(cts, cfg).expect("invalid transition system")
+}
+
+/// Like check, returning input validation errors to programmatic callers.
+pub fn try_check(mut cts: TransitionSystem, cfg: &Config) -> Result<Outcome, String> {
+    cts.validate_state_predicate(&cts.property)?;
+    cts.prepare();
+    Ok(check_prepared(cts, cfg))
+}
+
+fn check_prepared(cts: TransitionSystem, cfg: &Config) -> Outcome {
     let axsys = AbstractXsys::new(cts, cfg);
     log!(1, "abstract system: {} state vars, {} inputs, {} equations", axsys.ts.num_vars(), axsys.ts.num_inputs(), axsys.trans_equations().len());
     let mut chk = Checker::new(&axsys, cfg);

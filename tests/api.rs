@@ -388,3 +388,36 @@ fn instantiate_background_before_removing_unused_binders() {
         assert!(euforia::parse(&bad).is_err());
     }
 }
+
+const STUTTER: &str = "(declare-fun x () Bool) (declare-fun xn () Bool)
+    (define-fun .x () Bool (! x :next xn))
+    (define-fun .i () Bool (! true :init true))
+    (define-fun .t () Bool (! (= xn x) :trans true))
+    (define-fun .p () Bool (! x :invar-property 0))";
+
+#[test]
+fn reject_nonstate_properties_at_both_entry_points() {
+    for bad in ["xn", "(not (and x i))", "#b01"] {
+        let src = format!("(declare-fun i () Bool) {}", STUTTER.replace("x :invar-property", &format!("{bad} :invar-property")));
+        assert!(euforia::parse(&src).err().unwrap().0.contains(":invar-property"));
+    }
+    let mut ts = euforia::parse(STUTTER).unwrap();
+    ts.property = Expr::bool_const("input");
+    assert!(euforia::try_check(ts, &Config::default()).is_err());
+}
+
+#[test]
+fn invariant_constraints_cover_initial_and_successor_states() {
+    for trans in ["(= xn x)", "(not xn)"] {
+        let src = format!("{} (define-fun .c () Bool (! x :invar true))", STUTTER.replace("(= xn x)", trans));
+        let ts = euforia::parse(&src).unwrap();
+        assert_eq!(ts.background.as_ref(), Some(&ts.property));
+        for use_only_bmc_refinement in [false, true] {
+            let cfg = Config { use_only_bmc_refinement, ..Config::default() };
+            let Verdict::Safe { invariant } = euforia::check(ts.clone(), &cfg).verdict else { panic!("expected safety") };
+            euforia::verify_invariant(&ts, &invariant).unwrap();
+        }
+    }
+    let src = format!("{STUTTER} (define-fun .c () Bool (! xn :invar true))");
+    assert!(euforia::parse(&src).is_err());
+}
