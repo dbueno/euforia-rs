@@ -309,3 +309,33 @@ fn rust_rotations_reach_the_expected_successor() {
         assert_eq!(cx.model.eval(&cx.vars[1].2, true), Expr::bv_val_u64(2, 3));
     }
 }
+
+#[test]
+fn native_array_projection_retains_reads_with_negated_indices() {
+    use euforia::{abstraction::AbstractXsys, model::AbstractModel};
+    let src = "(declare-fun x () Bool) (declare-fun xn () Bool)
+        (define-fun .x () Bool (! x :next xn))
+        (declare-fun b () Bool) (declare-fun bn () Bool)
+        (define-fun .b () Bool (! b :next bn))
+        (declare-fun a () (Array Bool Bool)) (declare-fun an () (Array Bool Bool))
+        (define-fun .a () (Array Bool Bool) (! a :next an))
+        (define-fun .i () Bool (! (and (not x) (not b) (= a ((as const (Array Bool Bool)) false))) :init true))
+        (define-fun .t () Bool (! (and (= xn (select a (not b))) (= bn b) (= an a)) :trans true))
+        (define-fun .p () Bool (! (not x) :invar-property 0))";
+    let cfg = Config { no_abstract_arrays: true, check_for_redundant_lemmas: true, ..Config::default() };
+    let ax = AbstractXsys::new(euforia::parse(src).unwrap(), &cfg);
+    let mut s = Solver::new();
+    assert_eq!(s.check(&[ax.ts.trans.clone(), Expr::bool_const("b").not_raw(), Expr::bool_const("xn")]), CheckResult::Sat);
+    let mut model = AbstractModel::new(s.model());
+    model.add(&ax.ts.trans, &ax);
+    let mut cube = Cube::new();
+    model.expand_into_cube(&ax.ts, &mut cube);
+    let array = &ax.ts.vars().find(|v| v.name == "a").unwrap().current;
+    let read = array.select(&Expr::bool_val(true));
+    assert_eq!(s.check(&[Expr::and_raw(cube.lits()), read.not_raw()]), CheckResult::Unsat);
+    for input in [src.to_string(), src.replace("select a (not b)", "select a b")] {
+        let ts = euforia::parse(&input).unwrap();
+        let Verdict::Safe { invariant } = euforia::check(ts.clone(), &cfg).verdict else { panic!("expected safety") };
+        euforia::verify_invariant(&ts, &invariant).unwrap();
+    }
+}

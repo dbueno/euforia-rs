@@ -11,7 +11,7 @@ use crate::expr::{
 };
 use crate::justify::Eval;
 use crate::xsys::TransitionSystem;
-use crate::z3::{Expr, Model, Sort};
+use crate::z3::{Expr, Model, Op, Sort};
 
 /// A partition of uninterpreted terms by their value in the model.
 #[derive(Clone, Default)]
@@ -153,7 +153,8 @@ impl AbstractModel {
             let unneg = strip_negation(e);
             if unneg.is_app() && axsys.is_abstract_decl(&unneg.decl()) {
                 self.upreds.insert(atom);
-            } else if is_literal(e) {
+            } else if unneg.op() == Op::Select || is_literal(e) {
+                // A Boolean read is atomic even with a compound index.
                 self.preds.insert(atom);
             }
         } else if is_uninterp(e) {
