@@ -158,7 +158,6 @@ impl<'a> Checker<'a> {
             self.isolver.add(&ax.ts.init);
             self.isolver.add(&ax.abstract_background());
             self.bsolver.add(&ax.abstract_background());
-            self.bsolver.add(ax.trans_rest());
             for a in ax.transition_assertions() {
                 self.solver.add(&a);
             }
@@ -438,10 +437,6 @@ impl<'a> Checker<'a> {
             }
             CheckResult::Unsat => {
                 let core: HashSet<Expr> = self.solver.unsat_core().into_iter().collect();
-                if core.is_empty() {
-                    println!("core is empty (T inconsistent? cores disabled?)");
-                    std::process::exit(1);
-                }
                 let mut new_cube = self.generalize_with_core(&core, s.cube());
                 if self.cfg.sort_cubes {
                     new_cube.sort();
