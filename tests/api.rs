@@ -456,3 +456,35 @@ fn function_congruence_survives_addition_of_zero() {
     let Verdict::Safe { invariant } = out.verdict else { panic!("expected safety") };
     euforia::verify_invariant(&ts, &invariant).unwrap();
 }
+
+#[test]
+fn array_store_witness_replays_in_both_modes() {
+    let ts = euforia::parse(
+        "(declare-fun x () (Array (_ BitVec 2) Bool))
+         (declare-fun xn () (Array (_ BitVec 2) Bool))
+         (define-fun .x () (Array (_ BitVec 2) Bool) (! x :next xn))
+         (define-fun .i () Bool (! (= x ((as const (Array (_ BitVec 2) Bool)) false)) :init true))
+         (define-fun .t () Bool (! (= xn (store x #b00 true)) :trans true))
+         (define-fun .p () Bool (! (not (select x #b00)) :invar-property 0))",
+    ).unwrap();
+    for no_abstract_arrays in [false, true] {
+        let cfg = Config { no_abstract_arrays, ..Config::default() };
+        let Verdict::Unsafe(cx) = euforia::check(ts.clone(), &cfg).verdict else { panic!("expected violation") };
+        assert_eq!(cx.length, 2);
+        let v = ts.vars().next().unwrap();
+        let mut replay = Solver::new();
+        replay.add(&v.current.eq_raw(&cx.model.eval(&cx.vars[0].2, true)));
+        replay.add(&v.next.eq_raw(&cx.model.eval(&cx.vars[1].2, true)));
+        replay.add(&ts.init);
+        replay.add(&ts.trans);
+        replay.add(&ts.prime(&ts.property).not_raw());
+        assert_eq!(replay.check(&[]), CheckResult::Sat);
+    }
+}
+
+#[test]
+fn quantified_bitvector_property_fails_before_abstraction() {
+    let src = STUTTER.replace("x :invar-property", "(exists ((b (_ BitVec 2))) (= b #b11)) :invar-property");
+    let err = euforia::parse(&src).err().unwrap();
+    assert!(err.0.contains("quantified formulas are unsupported in :invar-property"));
+}

@@ -748,6 +748,39 @@ mod tests {
     }
 
     #[test]
+    fn bmc_constrains_every_renamed_state_with_background() {
+        use crate::cube::{Cube, TimedCube};
+        use crate::model::AbstractModel;
+        let cts = crate::parse(
+            "(declare-fun x () Bool)
+             (define-fun .x () Bool (! x :next xn))
+             (define-fun .i () Bool (! true :init true))
+             (define-fun .t () Bool (! true :trans true))
+             (define-fun .b () Bool (! x :background true))
+             (define-fun .p () Bool (! false :invar-property 0))",
+        ).unwrap();
+        let cfg = Config::default();
+        let ax = AbstractXsys::new(cts, &cfg);
+        let mut graph = ReachabilityGraph::new();
+        let mut solver = make_solver(&ax);
+        assert_eq!(solver.check(&[]), CheckResult::Sat);
+        let model = Rc::new(AbstractModel::new(solver.model()));
+        let path: Vec<_> = (0..3).map(|i| TimedCube::new(Rc::new(Cube::new()), i)).collect();
+        for pair in path.windows(2) {
+            graph.add_reachable(&pair[0], &pair[1], model.clone(), Default::default());
+        }
+        graph.set_init(path[0].clone()).unwrap();
+        let bmc = Bmc::new(&ax, &cfg, &graph);
+        assert_eq!(bmc.check(&mut solver), CheckResult::Sat);
+        for step in &bmc.steps {
+            solver.push();
+            solver.add(&step.current_vars[0].not_raw());
+            assert_eq!(bmc.check(&mut solver), CheckResult::Unsat);
+            solver.pop();
+        }
+    }
+
+    #[test]
     fn shrink_core_finds_minimal_subset() {
         let x = Expr::bv_const("x", 8);
         let c = [x.eq_raw(&Expr::bv_val_u64(1, 8)),
